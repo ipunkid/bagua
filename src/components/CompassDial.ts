@@ -45,6 +45,7 @@ export interface CompassDialOptions {
   onHeadingChange: (heading: number) => void;
   onTiltChange: (tiltX: number, tiltY: number) => void;
   isSensorLocked: () => boolean;
+  isPaused?: () => boolean;
 }
 
 /**
@@ -407,13 +408,17 @@ export class CompassDial {
     };
 
     this.stageEl.addEventListener("pointerdown", (e) => {
-      if (this.opts.isSensorLocked()) return;
+      if (this.opts.isSensorLocked() || this.opts.isPaused?.()) return;
       dragging = true;
       this.stageEl.setPointerCapture(e.pointerId);
       lastAngle = getPointerAngle(e);
     });
 
     this.stageEl.addEventListener("pointermove", (e) => {
+      if (this.opts.isPaused?.()) {
+        dragging = false;
+        return;
+      }
       if (dragging) {
         const cur = getPointerAngle(e);
         const delta = shortestAngleDelta(lastAngle, cur);
@@ -431,7 +436,7 @@ export class CompassDial {
     });
 
     this.stageEl.addEventListener("pointerleave", () => {
-      if (!this.opts.isSensorLocked() && !dragging) {
+      if (!this.opts.isSensorLocked() && !this.opts.isPaused?.() && !dragging) {
         this.setTilt(0, 0);
         this.opts.onTiltChange(0, 0);
       }
@@ -441,6 +446,7 @@ export class CompassDial {
     this.stageEl.addEventListener("pointercancel", () => { dragging = false; });
 
     this.stageEl.addEventListener("keydown", (e) => {
+      if (this.opts.isSensorLocked() || this.opts.isPaused?.()) return;
       if (e.key === "ArrowRight" || e.key === "ArrowUp") {
         e.preventDefault();
         this.targetHeading = normalizeDeg(this.targetHeading + (e.shiftKey ? 15 : 3));
@@ -455,6 +461,10 @@ export class CompassDial {
 
   private startLoop(): void {
     const tick = (): void => {
+      if (this.opts.isPaused?.()) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
       const diff = shortestAngleDelta(this.visualHeading, this.targetHeading);
       if (this.prefersReducedMotion.matches) {
         this.visualHeading += diff;

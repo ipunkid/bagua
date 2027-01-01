@@ -211,6 +211,17 @@ function bootstrap(): void {
     tiltYSlider.value = String(Math.round(Math.max(-25, Math.min(25, cy))));
   }
 
+  const isReadingModalOpen = (): boolean => readingDialog.open || historyDialog.open;
+
+  readingDialog.addEventListener("close", () => {
+    lastMountainIdx = -1;
+    lastMicroStep = -1;
+  });
+  historyDialog.addEventListener("close", () => {
+    lastMountainIdx = -1;
+    lastMicroStep = -1;
+  });
+
   function updateReadout(deg: number): void {
     const r = computeReading(deg, currentScenario, derivationMode);
     readoutDeg.textContent = `${r.deg}°`;
@@ -226,7 +237,7 @@ function bootstrap(): void {
     shichenBadge.textContent = `${r.shichen.name}（${r.shichen.range}时）`;
 
     const microStep = Math.floor(normalizeDeg(deg) / 5);
-    if (lastMountainIdx !== -1) {
+    if (!isReadingModalOpen() && lastMountainIdx !== -1) {
       if (lastMountainIdx !== r.mtn.idx) {
         audio.compassDetent(r.mtn.deg % 45 === 0);
       } else if (lastMicroStep !== -1 && lastMicroStep !== microStep) {
@@ -240,6 +251,9 @@ function bootstrap(): void {
   // Instantiate mobile sensor manager (Magnetic North + Spirit-Level Tilt)
   const sensors = new CompassSensorManager({
     onReading: ({ heading, tiltX, tiltY, accuracy }) => {
+      // Lock compass rotation, 3D tilt, and ticks while the user is reading a paper slip
+      if (isReadingModalOpen()) return;
+
       if (heading !== null) {
         currentHeading = heading;
         compass.setHeading(heading);
@@ -271,12 +285,15 @@ function bootstrap(): void {
     stageEl: dialStage,
     body3dEl: compass3dBody,
     specularEl: dialSpecular,
-    isSensorLocked: () => sensors.isActive(),
+    isSensorLocked: () => sensors.isActive() || isReadingModalOpen(),
+    isPaused: () => isReadingModalOpen(),
     onHeadingChange: (heading) => {
+      if (isReadingModalOpen()) return;
       currentHeading = heading;
       updateReadout(heading);
     },
     onTiltChange: (tx, ty) => {
+      if (isReadingModalOpen()) return;
       syncSpiritLevelUI(tx, ty);
     }
   });
