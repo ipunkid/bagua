@@ -63,6 +63,9 @@ export class CompassDial {
   private opts: CompassDialOptions;
 
   private rotatingDial!: SVGGElement;
+  private auspiciousGroup!: SVGGElement;
+  private auspiciousWedge!: SVGPathElement;
+  private auspiciousBeacon!: SVGCircleElement;
   private needleGroup!: SVGGElement;
   private gearTL!: SVGGElement;
   private gearTR!: SVGGElement;
@@ -101,6 +104,40 @@ export class CompassDial {
 
   public getHeading(): number {
     return this.targetHeading;
+  }
+
+  /**
+   * Positions the subtle auspicious palace highlight & rim beacon on the rotating dial.
+   * Pass null to hide the resonance guidance marker.
+   */
+  public setAuspiciousTarget(deg: number | null): void {
+    if (!this.auspiciousGroup) return;
+    if (deg === null) {
+      this.auspiciousGroup.setAttribute("opacity", "0");
+      this.setResonance(0, false);
+      return;
+    }
+    this.auspiciousGroup.setAttribute("transform", `rotate(${normalizeDeg(deg)} 210 210)`);
+    this.auspiciousGroup.setAttribute("opacity", "1");
+  }
+
+  /**
+   * Updates the visual resonance glow as the user nears (0..1) or locks onto the auspicious palace.
+   */
+  public setResonance(proximity: number, locked: boolean): void {
+    const p = Math.max(0, Math.min(1, proximity));
+    if (this.auspiciousWedge) {
+      const wedgeOpacity = locked ? 0.34 : p > 0 ? 0.06 + p * 0.22 : 0.03;
+      this.auspiciousWedge.setAttribute("fill-opacity", wedgeOpacity.toFixed(3));
+    }
+    if (this.auspiciousBeacon) {
+      const beaconOpacity = locked ? 1 : 0.42 + p * 0.55;
+      this.auspiciousBeacon.setAttribute("opacity", beaconOpacity.toFixed(3));
+      this.auspiciousBeacon.setAttribute("r", locked ? "4.2" : (3.0 + p * 0.9).toFixed(2));
+    }
+    this.body3dEl.style.setProperty("--resonance", p.toFixed(3));
+    this.stageEl.classList.toggle("is-resonance-locked", locked);
+    this.stageEl.classList.toggle("is-resonance-near", p >= 0.45 && !locked);
   }
 
   /**
@@ -165,6 +202,11 @@ export class CompassDial {
         <stop offset="50%" stop-color="#b89048" />
         <stop offset="100%" stop-color="#6e501f" />
       </linearGradient>
+      <radialGradient id="auspiciousGlow" cx="50%" cy="15%" r="85%">
+        <stop offset="0%" stop-color="#e55a44" stop-opacity="0.95" />
+        <stop offset="48%" stop-color="#f5c96b" stop-opacity="0.65" />
+        <stop offset="100%" stop-color="#f5c96b" stop-opacity="0.08" />
+      </radialGradient>
       <filter id="recessShadow" x="-15%" y="-15%" width="130%" height="130%">
         <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#1a1207" flood-opacity="0.52" />
       </filter>
@@ -197,6 +239,38 @@ export class CompassDial {
 
     dial.appendChild(svgEl("circle", { cx: 210, cy: 210, r: 179, fill: "url(#brassDialFace)", stroke: "#473314", "stroke-width": 1.5 }));
     dial.appendChild(svgEl("circle", { cx: 210, cy: 210, r: 158, fill: "none", stroke: "#422f12", "stroke-width": 1.3 }));
+
+    // Subtle Auspicious Palace Resonance Sector + Rim Beacon (rotated to targetDeg)
+    const a1 = (-22.5 - 90) * (Math.PI / 180);
+    const a2 = (22.5 - 90) * (Math.PI / 180);
+    const rIn = 64;
+    const rOut = 178;
+    const wedgePath = [
+      `M ${(210 + Math.cos(a1) * rIn).toFixed(2)} ${(210 + Math.sin(a1) * rIn).toFixed(2)}`,
+      `L ${(210 + Math.cos(a1) * rOut).toFixed(2)} ${(210 + Math.sin(a1) * rOut).toFixed(2)}`,
+      `A ${rOut} ${rOut} 0 0 1 ${(210 + Math.cos(a2) * rOut).toFixed(2)} ${(210 + Math.sin(a2) * rOut).toFixed(2)}`,
+      `L ${(210 + Math.cos(a2) * rIn).toFixed(2)} ${(210 + Math.sin(a2) * rIn).toFixed(2)}`,
+      `A ${rIn} ${rIn} 0 0 0 ${(210 + Math.cos(a1) * rIn).toFixed(2)} ${(210 + Math.sin(a1) * rIn).toFixed(2)}`,
+      "Z"
+    ].join(" ");
+    this.auspiciousGroup = svgEl("g", { opacity: 0, "pointer-events": "none" });
+    this.auspiciousWedge = svgEl("path", {
+      d: wedgePath,
+      fill: "url(#auspiciousGlow)",
+      "fill-opacity": 0.03
+    });
+    this.auspiciousBeacon = svgEl("circle", {
+      cx: 210,
+      cy: 34.5,
+      r: 3.1,
+      fill: "#d64536",
+      stroke: "#fff0c4",
+      "stroke-width": 1.1,
+      opacity: 0.45
+    });
+    this.auspiciousGroup.appendChild(this.auspiciousWedge);
+    this.auspiciousGroup.appendChild(this.auspiciousBeacon);
+    dial.appendChild(this.auspiciousGroup);
 
     // Ring 1: 360° Vernier ticks
     for (let d = 0; d < 360; d += 2) {

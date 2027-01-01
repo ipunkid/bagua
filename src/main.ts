@@ -72,6 +72,26 @@ function saveSoundPref(enabled: boolean): void {
   }
 }
 
+const RESONANCE_PREF_STORAGE_KEY = "zhouyi_resonance_guide_v1";
+
+function loadResonancePref(): boolean {
+  try {
+    const val = localStorage.getItem(RESONANCE_PREF_STORAGE_KEY);
+    if (val === "0" || val === "false") return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function saveResonancePref(enabled: boolean): void {
+  try {
+    localStorage.setItem(RESONANCE_PREF_STORAGE_KEY, enabled ? "1" : "0");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function loadHistory(): SavedReadingItem[] {
   try {
     const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -240,23 +260,53 @@ function bootstrap(): void {
   }
 
   const isReadingModalOpen = (): boolean => readingDialog.open || historyDialog.open;
+  let resonanceGuideEnabled = loadResonancePref();
+  let resonanceLockLatched = false;
+
+  const btnResonanceGuide = document.getElementById("btnResonanceGuide")!;
+  const resonanceTargetLabel = document.getElementById("resonanceTargetLabel")!;
+  const dialogAuspiciousBadge = document.getElementById("dialogAuspiciousBadge")!;
+  btnResonanceGuide.setAttribute("aria-checked", String(resonanceGuideEnabled));
 
   readingDialog.addEventListener("close", () => {
     lastMountainIdx = -1;
     lastMicroStep = -1;
+    resonanceLockLatched = false;
   });
   historyDialog.addEventListener("close", () => {
     lastMountainIdx = -1;
     lastMicroStep = -1;
+    resonanceLockLatched = false;
   });
 
-  function updateReadout(deg: number): void {
+  function updateReadout(deg: number, allowResonanceFeedback = true): void {
     const r = computeReading(deg, currentScenario, derivationMode);
+    const scen = SCENARIO_MAP[currentScenario];
+    const res = r.resonance;
+
     readoutDeg.textContent = `${r.deg}°`;
     readoutDir.textContent = r.upper.dir;
     readoutGua.textContent = `${r.upper.name}宫`;
     readoutMtn.textContent = `${r.mtn.name}山`;
-    sitFaceText.textContent = `坐${r.oppGua.name}向${r.upper.name} · 坐${r.oppMtn.name}向${r.mtn.name}`;
+
+    resonanceTargetLabel.textContent = `当前利向：${res.target.gua.name}宫${res.target.gua.dir}（${res.target.yaoLabel}）`;
+
+    sitFaceText.classList.remove("is-resonance-near", "is-resonance-locked");
+    if (resonanceGuideEnabled && res.tier === "locked") {
+      sitFaceText.textContent = `✦ 契合${scen.label}利向 · ${res.target.gua.name}宫${res.target.gua.dir}（${res.target.yaoLabel}）`;
+      sitFaceText.classList.add("is-resonance-locked");
+    } else if (resonanceGuideEnabled && res.tier === "near") {
+      sitFaceText.textContent = `近${scen.label}利向 · ${res.target.gua.name}宫${res.target.gua.dir}（偏 ${Math.round(res.delta)}°）`;
+      sitFaceText.classList.add("is-resonance-near");
+    } else {
+      sitFaceText.textContent = `坐${r.oppGua.name}向${r.upper.name} · 坐${r.oppMtn.name}向${r.mtn.name}`;
+    }
+
+    compass.setAuspiciousTarget(resonanceGuideEnabled ? res.target.deg : null);
+    compass.setResonance(
+      resonanceGuideEnabled ? res.proximity : 0,
+      resonanceGuideEnabled && res.tier === "locked"
+    );
 
     dialStage.setAttribute("aria-valuenow", String(r.deg));
     const low = normalizeDeg(r.mtn.deg - 7.5);
@@ -265,11 +315,28 @@ function bootstrap(): void {
     shichenBadge.textContent = `${r.shichen.name}（${r.shichen.range}时）`;
 
     const microStep = Math.floor(normalizeDeg(deg) / 5);
-    if (!isReadingModalOpen() && lastMountainIdx !== -1) {
+    if (!isReadingModalOpen() && lastMountainIdx !== -1 && allowResonanceFeedback) {
+      const activeProximity = resonanceGuideEnabled ? res.proximity : 0;
       if (lastMountainIdx !== r.mtn.idx) {
-        audio.compassDetent(r.mtn.deg % 45 === 0);
+        audio.compassDetent(r.mtn.deg % 45 === 0, activeProximity);
       } else if (lastMicroStep !== -1 && lastMicroStep !== microStep) {
-        audio.compassMicroTick();
+        audio.compassMicroTick(activeProximity);
+      }
+
+      if (resonanceGuideEnabled) {
+        if (res.tier === "locked") {
+          if (!resonanceLockLatched) {
+            resonanceLockLatched = true;
+            audio.resonanceLock();
+          }
+        } else {
+          if (res.delta > 10) {
+            resonanceLockLatched = false;
+          }
+          if (!resonanceLockLatched && (res.tier === "near" || res.tier === "outer")) {
+            audio.resonancePulse(res.tier, res.proximity);
+          }
+        }
       }
     }
     lastMountainIdx = r.mtn.idx;
@@ -335,7 +402,8 @@ function bootstrap(): void {
     onMicroTick: () => audio.vernierMicroTick(),
     onChange: (scenario) => {
       currentScenario = scenario;
-      updateReadout(currentHeading);
+      resonanceLockLatched = false;
+      updateReadout(currentHeading, false);
     }
   });
 
@@ -349,6 +417,7 @@ function bootstrap(): void {
     renderYaoStack(document.getElementById("dialogYao")!, r.sixLinesTopDown);
     document.getElementById("dialogBearingPill")!.textContent =
       `${r.deg}° · ${r.upper.dir} · ${r.upper.name}宫 · ${r.mtn.name}山`;
+    dialogAuspiciousBadge.hidden = !r.resonance.isAuspicious;
     document.getElementById("dialogStructure")!.textContent =
       `${r.upper.name}上${r.lower.name}下 · 五行${r.wuxing}`;
     document.getElementById("dialogSeal")!.innerHTML = scen.seal.map((ch) => `<span>${ch}</span>`).join("");
@@ -583,6 +652,16 @@ function bootstrap(): void {
 
   modeTimeBtn.addEventListener("click", () => setMode("time"));
   modeSitBtn.addEventListener("click", () => setMode("sit"));
+
+  btnResonanceGuide.addEventListener("click", () => {
+    audio.unlock();
+    resonanceGuideEnabled = !resonanceGuideEnabled;
+    resonanceLockLatched = false;
+    saveResonancePref(resonanceGuideEnabled);
+    btnResonanceGuide.setAttribute("aria-checked", String(resonanceGuideEnabled));
+    audio.tick(false);
+    updateReadout(currentHeading, false);
+  });
 
   document.querySelectorAll<HTMLButtonElement>("#quickDirections button").forEach((btn) => {
     btn.addEventListener("click", () => {

@@ -25,6 +25,7 @@ export class MechanicalAudio {
   private unlocked = false;
   private lastMicroTime = 0;
   private lastDetentTime = 0;
+  private lastResonancePulseTime = 0;
   public enabled = true;
 
   constructor() {
@@ -165,14 +166,56 @@ export class MechanicalAudio {
     }
   }
 
-  private vibrate(ms: number): void {
+  private vibrate(pattern: number | number[]): void {
     try {
       const hasActivated = !navigator.userActivation || navigator.userActivation.hasBeenActive;
       if (hasActivated && navigator.vibrate) {
-        navigator.vibrate(ms);
+        navigator.vibrate(pattern);
       }
     } catch {
       // Ignore vibration errors
+    }
+  }
+
+  /**
+   * Ultra-delicate warm brass harmonic overtone (used only for auspicious resonance
+   * alongside real recorded latch/tick samples so iOS users feel proximity tactility).
+   */
+  private playBrassResonanceTone(freq: number, gainPeak: number, durationSec: number): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== "running") return;
+
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const overtoneGain = ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      overtone.type = "triangle";
+      overtone.frequency.setValueAtTime(freq * 2.0, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak, now + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+      overtoneGain.gain.setValueAtTime(gainPeak * 0.16, now);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec * 0.55);
+
+      osc.connect(gain);
+      overtone.connect(overtoneGain);
+      overtoneGain.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      overtone.start(now);
+      osc.stop(now + durationSec + 0.02);
+      overtone.stop(now + durationSec + 0.02);
+    } catch {
+      // Ignore oscillator errors
     }
   }
 
@@ -230,33 +273,70 @@ export class MechanicalAudio {
 
   /**
    * Subtle damped rotary micro-tick every 5° while rotating the brass compass.
+   * Warms slightly as the dial approaches the scenario's auspicious palace.
    */
-  public compassMicroTick(): void {
+  public compassMicroTick(proximity = 0): void {
     const now = performance.now();
     if (now - this.lastMicroTime < 30) return;
     this.lastMicroTime = now;
 
+    const p = Math.max(0, Math.min(1, proximity));
     this.playSample("soft", {
-      gain: 0.24,
-      rate: 0.86 + Math.random() * 0.04,
-      lowpassHz: 2400
+      gain: 0.24 + p * 0.08,
+      rate: 0.86 - p * 0.06 + Math.random() * 0.03,
+      lowpassHz: 2400 - p * 450
     });
   }
 
   /**
    * Weighted damped dial detent when crossing a 15° mountain (or deeper on 45° Bagua palaces).
    */
-  public compassDetent(isMajorGua = false): void {
+  public compassDetent(isMajorGua = false, proximity = 0): void {
     const now = performance.now();
     if (now - this.lastDetentTime < 38) return;
     this.lastDetentTime = now;
 
+    const p = Math.max(0, Math.min(1, proximity));
     this.playSample("tick1", {
-      gain: isMajorGua ? 0.68 : 0.5,
-      rate: isMajorGua ? 0.82 : 0.94,
-      lowpassHz: isMajorGua ? 2800 : 3400
+      gain: (isMajorGua ? 0.68 : 0.5) + p * 0.08,
+      rate: (isMajorGua ? 0.82 : 0.94) - p * 0.05,
+      lowpassHz: (isMajorGua ? 2800 : 3400) - p * 400
     });
     this.vibrate(isMajorGua ? 12 : 6);
+  }
+
+  /**
+   * Progressive tactile + acoustic proximity pulse when approaching the auspicious target.
+   * - Android: real progressive motor pulses (shorter interval + stronger ms as proximity rises).
+   * - iOS & all platforms: warm, whisper-quiet brass harmonic shimmer synced to proximity.
+   */
+  public resonancePulse(tier: "outer" | "near", proximity: number): void {
+    const p = Math.max(0, Math.min(1, proximity));
+    const minIntervalMs = tier === "near" ? 210 + (1 - p) * 140 : 420 + (1 - p) * 160;
+    const now = performance.now();
+    if (now - this.lastResonancePulseTime < minIntervalMs) return;
+    this.lastResonancePulseTime = now;
+
+    const vibMs = tier === "near" ? Math.round(10 + p * 6) : Math.round(5 + p * 4);
+    this.vibrate(vibMs);
+
+    const freq = tier === "near" ? 440 + p * 88 : 392 + p * 40;
+    const gain = tier === "near" ? 0.024 + p * 0.022 : 0.014 + p * 0.012;
+    this.playBrassResonanceTone(freq, gain, tier === "near" ? 0.24 : 0.16);
+  }
+
+  /**
+   * Crisp magnetic lock-in cue triggered once when aligning dead-on (±5°) with the auspicious palace.
+   */
+  public resonanceLock(): void {
+    this.lastResonancePulseTime = performance.now();
+    this.vibrate([18, 42, 26]);
+    this.playSample("latch", {
+      gain: 0.34,
+      rate: 1.06,
+      lowpassHz: 3200
+    });
+    this.playBrassResonanceTone(528, 0.052, 0.62);
   }
 
   /**

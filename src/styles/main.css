@@ -399,6 +399,16 @@ button {
   font-size: 11.5px;
   color: var(--ink-muted);
   letter-spacing: 0.16em;
+  transition: color 0.25s ease;
+}
+
+.bearing-sitface.is-resonance-near {
+  color: var(--brass-accent);
+}
+
+.bearing-sitface.is-resonance-locked {
+  color: var(--cinnabar);
+  font-weight: 600;
 }
 
 /* ---------------- 3D ANTIQUE BRASS COMPASS STAGE (Flex-Adaptive) ---------------- */
@@ -462,6 +472,15 @@ button {
   transform: translate3d(var(--shadow-x, 0px), var(--shadow-y, 18px), -26px) scale(0.98);
   filter: blur(16px);
   pointer-events: none;
+  transition: box-shadow 0.3s ease;
+}
+
+.compass-3d-viewport.is-resonance-near .compass-studio-shadow {
+  box-shadow: 0 0 28px rgba(186, 144, 62, 0.24);
+}
+
+.compass-3d-viewport.is-resonance-locked .compass-studio-shadow {
+  box-shadow: 0 0 38px rgba(196, 86, 56, 0.32), 0 0 18px rgba(218, 174, 78, 0.34);
 }
 
 .compass-brass-extrusion {
@@ -999,10 +1018,31 @@ dialog.paper-slip-dialog::backdrop {
   gap: 12px;
 }
 
+.slip-bearing-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .slip-bearing {
   font-size: 11.5px;
   color: #777166;
   letter-spacing: 0.14em;
+}
+
+.slip-auspicious-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(181, 50, 38, 0.45);
+  background: rgba(181, 50, 38, 0.08);
+  color: var(--cinnabar);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
 }
 
 .slip-structure {
@@ -1417,3 +1457,56 @@ dialog.paper-slip-dialog::backdrop {
   width: 100%;
   accent-color: #1d1c1a;
 }
+
+.setting-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-toggle-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.toggle-pill {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: #e6e2d8;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.toggle-pill[aria-checked="true"] {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+}
+
+.toggle-pill-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transform: translateX(0);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toggle-pill[aria-checked="true"] .toggle-pill-thumb {
+  transform: translateX(18px);
+}
+

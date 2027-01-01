@@ -55,6 +55,25 @@ export interface ShichenInfo {
   gua: number;
 }
 
+export interface AuspiciousTarget {
+  gua: TrigramInfo;
+  deg: number;
+  mtnName: string;
+  yaoLabel: string;
+  note: string;
+}
+
+export type ResonanceTier = "none" | "outer" | "near" | "locked";
+
+export interface ResonanceState {
+  target: AuspiciousTarget;
+  delta: number;
+  /** 0 (far) to 1 (dead-on target center) within ±30° */
+  proximity: number;
+  tier: ResonanceTier;
+  isAuspicious: boolean;
+}
+
 export interface ReadingResult {
   deg: number;
   mtn: MountainInfo & { idx: number };
@@ -68,6 +87,7 @@ export interface ReadingResult {
   derivationText: string;
   sixLinesTopDown: number[];
   scenario: ScenarioId;
+  resonance: ResonanceState;
 }
 
 // Later Heaven Bagua (后天八卦 / 文王八卦)
@@ -307,6 +327,81 @@ export function toChineseNum(n: number): string {
   return `${CN_NUMS[tens]}十${ones ? CN_NUMS[ones] : ""}`;
 }
 
+const SCENARIO_AUSPICIOUS_CONFIG: Record<
+  Exclude<ScenarioId, "oracle">,
+  { guaId: number; mtnName: string; yaoLabel: string; note: string }
+> = {
+  home: { guaId: 2, mtnName: "午", yaoLabel: "离宫六二", note: "坐北朝南 · 纳明安宅" },
+  work: { guaId: 3, mtnName: "卯", yaoLabel: "震宫初九", note: "震木生发 · 专注提效" },
+  career: { guaId: 0, mtnName: "乾", yaoLabel: "乾宫九五", note: "刚健中正 · 担当破局" },
+  wealth: { guaId: 4, mtnName: "巽", yaoLabel: "巽宫九五", note: "近利市三倍 · 财气流转" },
+  love: { guaId: 1, mtnName: "酉", yaoLabel: "兑宫九二", note: "兑泽和悦 · 感通良缘" },
+  study: { guaId: 6, mtnName: "艮", yaoLabel: "艮宫敦艮", note: "知止沉淀 · 书山精进" },
+  travel: { guaId: 7, mtnName: "坤", yaoLabel: "坤宫六二", note: "西南得朋 · 顺遂安行" }
+};
+
+const ELEMENT_GENERATED_BY: Record<TrigramInfo["element"], TrigramInfo["element"]> = {
+  木: "火",
+  火: "土",
+  土: "金",
+  金: "水",
+  水: "木"
+};
+
+export function getAuspiciousTarget(scenario: ScenarioId, shichen = getCurrentShichen()): AuspiciousTarget {
+  if (scenario === "oracle") {
+    const shichenGua = TRIGRAMS[shichen.gua];
+    const targetEl = ELEMENT_GENERATED_BY[shichenGua.element];
+    const candidates = TRIGRAMS.filter((t) => t.element === targetEl);
+    const gua = candidates[shichen.idx % candidates.length] ?? TRIGRAMS[2];
+    const mtn = getMountainForDeg(gua.center);
+    return {
+      gua,
+      deg: gua.center,
+      mtnName: mtn.name,
+      yaoLabel: `${shichen.name}生${gua.name}`,
+      note: `${shichen.name}${shichenGua.element}生${gua.element} · 顺时得气`
+    };
+  }
+
+  const cfg = SCENARIO_AUSPICIOUS_CONFIG[scenario];
+  const gua = TRIGRAMS[cfg.guaId];
+  return {
+    gua,
+    deg: gua.center,
+    mtnName: cfg.mtnName,
+    yaoLabel: cfg.yaoLabel,
+    note: cfg.note
+  };
+}
+
+export function computeResonance(
+  deg: number,
+  scenario: ScenarioId,
+  shichen = getCurrentShichen()
+): ResonanceState {
+  const target = getAuspiciousTarget(scenario, shichen);
+  const delta = Math.abs(shortestAngleDelta(normalizeDeg(deg), target.deg));
+  const proximity = delta <= 30 ? Math.max(0, Math.min(1, 1 - delta / 30)) : 0;
+
+  let tier: ResonanceTier = "none";
+  if (delta <= 5) {
+    tier = "locked";
+  } else if (delta <= 15) {
+    tier = "near";
+  } else if (delta <= 30) {
+    tier = "outer";
+  }
+
+  return {
+    target,
+    delta,
+    proximity,
+    tier,
+    isAuspicious: delta <= 7.5
+  };
+}
+
 export function computeReading(
   deg: number,
   scenario: ScenarioId,
@@ -342,6 +437,7 @@ export function computeReading(
   };
   const wuxing = getWuxingRelation(upper.element, lower.element);
   const sixLinesTopDown = [...upper.lines].reverse().concat([...lower.lines].reverse());
+  const resonance = computeResonance(d, scenario, shichen);
 
   return {
     deg: Math.round(d),
@@ -355,6 +451,7 @@ export function computeReading(
     wuxing,
     derivationText,
     sixLinesTopDown,
-    scenario
+    scenario,
+    resonance
   };
 }

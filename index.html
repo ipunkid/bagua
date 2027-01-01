@@ -218,7 +218,10 @@
         <div class="slip-header-left">
           <div id="dialogYao" class="yao-slip-stack" aria-hidden="true"></div>
           <div>
-            <div id="dialogBearingPill" class="slip-bearing">180° · 正南 · 离宫 · 午山</div>
+            <div class="slip-bearing-row">
+              <div id="dialogBearingPill" class="slip-bearing">180° · 正南 · 离宫 · 午山</div>
+              <span id="dialogAuspiciousBadge" class="slip-auspicious-badge" hidden>得位</span>
+            </div>
             <div id="dialogStructure" class="slip-structure">离上乾下 · 五行火克金</div>
           </div>
         </div>
@@ -334,6 +337,27 @@
             <button id="modeSitBtn" type="button" class="mode-btn">坐向成卦（向卦＋坐卦）</button>
           </div>
           <p id="formulaNote" class="setting-desc">上卦取所指方位（向卦），下卦合当前时辰与所选事类起数，动态映射六十四卦。</p>
+        </div>
+
+        <!-- Auspicious Resonance Guidance -->
+        <div class="setting-block">
+          <div class="setting-toggle-row">
+            <div class="setting-toggle-copy">
+              <span class="setting-toggle-title">利位共振引导</span>
+              <span id="resonanceTargetLabel" class="setting-sub">当前利向：离宫正南</span>
+            </div>
+            <button
+              id="btnResonanceGuide"
+              type="button"
+              role="switch"
+              aria-checked="true"
+              class="toggle-pill"
+              aria-label="开关利位共振引导"
+            >
+              <span class="toggle-pill-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+          <p class="setting-desc">转动罗盘接近当前事类利宫时，盘面泛起微光并渐强触发轻鸣与手机震动（Android 支持物理震动，iOS 以声光共振提示）。</p>
         </div>
 
         <!-- Quick Directions -->
