@@ -223,9 +223,10 @@
     </main>
   </div>
 
-  <!-- MODAL 1: VERTICAL RICE-PAPER SLIP (竖排宣纸签) -->
-  <dialog id="readingDialog" class="paper-slip-dialog" closedby="any" aria-labelledby="dialogHexTitle">
+  <!-- MODAL 1: VERTICAL RICE-PAPER SLIP (竖排宣纸签 · 从上到下卷纸展开) -->
+  <dialog id="readingDialog" class="paper-slip-dialog is-scroll-slip" closedby="any" aria-labelledby="dialogHexTitle">
     <div class="paper-slip-sheet">
+      <div class="slip-roll-edge" aria-hidden="true"></div>
       <div class="slip-notch" aria-hidden="true"></div>
 
       <!-- Slip Header -->

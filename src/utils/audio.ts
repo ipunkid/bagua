@@ -70,8 +70,8 @@ export class MechanicalAudio {
   private prepareBuffers(ctx: AudioContext): void {
     const sr = ctx.sampleRate;
 
-    // 1. 250ms soft pink-tilted noise for oiled mechanical friction & paper unfurl
-    const noiseLen = Math.floor(sr * 0.25);
+    // 1. 450ms soft pink-tilted noise for oiled mechanical friction & scroll paper unfurl
+    const noiseLen = Math.floor(sr * 0.45);
     const nBuf = ctx.createBuffer(1, noiseLen, sr);
     const nData = nBuf.getChannelData(0);
     let b0 = 0, b1 = 0, b2 = 0;
@@ -378,27 +378,30 @@ export class MechanicalAudio {
   public paperUnfurl(): void {
     this.run((ctx) => {
       if (!this.noiseBuffer) return;
-      const t0 = ctx.currentTime + 0.03;
-      const duration = 0.17;
+      const t0 = ctx.currentTime + 0.035;
+      const duration = 0.36;
 
       const src = ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
 
-      // Warm paper body band
+      // Warm paper scroll body band
       const bodyFilter = ctx.createBiquadFilter();
       bodyFilter.type = "bandpass";
-      bodyFilter.frequency.setValueAtTime(750, t0);
-      bodyFilter.Q.setValueAtTime(0.8, t0);
+      bodyFilter.frequency.setValueAtTime(680, t0);
+      bodyFilter.frequency.linearRampToValueAtTime(920, t0 + duration * 0.7);
+      bodyFilter.Q.setValueAtTime(0.85, t0);
 
-      // Soft paper fiber slide band
+      // Delicate cotton fiber unroll band
       const airFilter = ctx.createBiquadFilter();
       airFilter.type = "bandpass";
-      airFilter.frequency.setValueAtTime(2200, t0);
+      airFilter.frequency.setValueAtTime(1950, t0);
+      airFilter.frequency.linearRampToValueAtTime(2450, t0 + duration * 0.65);
       airFilter.Q.setValueAtTime(1.0, t0);
 
       const envGain = ctx.createGain();
       envGain.gain.setValueAtTime(0.001, t0);
-      envGain.gain.linearRampToValueAtTime(0.32, t0 + 0.045);
+      envGain.gain.linearRampToValueAtTime(0.28, t0 + 0.09);
+      envGain.gain.linearRampToValueAtTime(0.2, t0 + 0.22);
       envGain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
 
       src.connect(bodyFilter);
@@ -406,7 +409,7 @@ export class MechanicalAudio {
       bodyFilter.connect(envGain);
       airFilter.connect(envGain);
       envGain.connect(ctx.destination);
-      src.start(t0, 0, duration + 0.02);
+      src.start(t0, 0, duration + 0.03);
     });
   }
 }
