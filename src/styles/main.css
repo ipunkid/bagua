@@ -845,21 +845,21 @@ dialog.paper-slip-dialog[open] {
   }
 
   dialog.paper-slip-dialog.is-scroll-slip::backdrop {
-    animation: slipBackdropIn 0.34s ease-out both;
+    animation: slipBackdropIn 0.52s ease-out both;
   }
 
   dialog.paper-slip-dialog.is-scroll-slip[open] .paper-slip-sheet {
     transform-origin: top center;
-    animation: paperScrollUnroll 0.58s cubic-bezier(0.22, 1, 0.32, 1) both;
+    animation: paperScrollUnroll 1.15s cubic-bezier(0.25, 0.85, 0.3, 1) both;
   }
 
   dialog.paper-slip-dialog.is-scroll-slip[open] .slip-roll-edge {
     display: block;
-    animation: scrollRollEdge 0.58s cubic-bezier(0.22, 1, 0.32, 1) both;
+    animation: scrollRollEdge 1.15s cubic-bezier(0.25, 0.85, 0.3, 1) both;
   }
 
   dialog.paper-slip-dialog.is-scroll-slip[open] .slip-actions {
-    animation: slipActionsFadeIn 0.34s ease-out 0.26s both;
+    animation: slipActionsFadeIn 0.48s ease-out 0.62s both;
   }
 }
 

@@ -3,7 +3,7 @@
  * (Kenney Interface & RPG Audio via soundcn), decoded into Web Audio API AudioBuffers:
  * - Pre-fetches raw MP3 ArrayBuffers on page load so decoding takes <5ms on first gesture.
  * - Unlocks AudioContext on first touch/click with a 1-sample silent buffer + iOS 17+
- *   navigator.audioSession.type = "playback" for reliable mobile Safari playback.
+ *   navigator.audioSession.type = "ambient" so UI foley does not show the Dynamic Island indicator.
  * - Shapes playbackRate and warm low-pass filtering for silky, oil-damped rotary & vernier feel.
  */
 
@@ -28,7 +28,15 @@ export class MechanicalAudio {
   public enabled = true;
 
   constructor() {
+    this.configureAudioSession();
     this.prefetchAll();
+  }
+
+  public setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled && this.ctx && this.ctx.state === "running") {
+      void this.ctx.suspend().catch(() => {});
+    }
   }
 
   private prefetchAll(): void {
@@ -105,9 +113,12 @@ export class MechanicalAudio {
 
   private configureAudioSession(): void {
     try {
+      // Use "ambient" (AVAudioSessionCategoryAmbient) for UI foley so iOS Safari
+      // mixes quietly with other audio and does NOT trigger the Dynamic Island
+      // / Now Playing media indicator at the top of the screen.
       const nav = navigator as Navigator & { audioSession?: { type: string } };
-      if (nav.audioSession && nav.audioSession.type !== "playback") {
-        nav.audioSession.type = "playback";
+      if (nav.audioSession && nav.audioSession.type !== "ambient") {
+        nav.audioSession.type = "ambient";
       }
     } catch {
       // Ignore if AudioSession API is unavailable
@@ -117,6 +128,7 @@ export class MechanicalAudio {
   private ensureContext(): AudioContext | null {
     try {
       if (!this.ctx) {
+        this.configureAudioSession();
         const AudioCtx =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -131,6 +143,7 @@ export class MechanicalAudio {
   }
 
   public unlock(): void {
+    if (!this.enabled) return;
     this.configureAudioSession();
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -168,7 +181,6 @@ export class MechanicalAudio {
     opts: { gain: number; rate: number; lowpassHz?: number; delaySec?: number }
   ): void {
     if (!this.enabled) return;
-    this.configureAudioSession();
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -306,10 +318,10 @@ export class MechanicalAudio {
    */
   public paperUnfurl(): void {
     this.playSample("paper", {
-      gain: 0.58,
-      rate: 0.9,
-      lowpassHz: 4600,
-      delaySec: 0.05
+      gain: 0.54,
+      rate: 0.78,
+      lowpassHz: 4200,
+      delaySec: 0.08
     });
   }
 }

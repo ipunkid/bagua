@@ -486,8 +486,9 @@ function bootstrap(): void {
   }
 
   btnSound.addEventListener("click", () => {
-    audio.unlock();
-    audio.enabled = !audio.enabled;
+    const nextEnabled = !audio.enabled;
+    audio.setEnabled(nextEnabled);
+    if (nextEnabled) audio.unlock();
     btnSound.setAttribute("aria-pressed", String(audio.enabled));
     iconSoundOn.hidden = !audio.enabled;
     iconSoundOff.hidden = audio.enabled;
