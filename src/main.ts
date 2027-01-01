@@ -116,6 +116,7 @@ function bootstrap(): void {
   let currentScenario: ScenarioId = "oracle";
   let derivationMode: DerivationMode = "time";
   let lastMountainIdx = -1;
+  let lastMicroStep = -1;
   let activeSlipReading: ReadingResult | null = null;
   let history: SavedReadingItem[] = loadHistory();
 
@@ -235,10 +236,16 @@ function bootstrap(): void {
     sliderMtnLabel.textContent = `${r.mtn.name}山（${low}°–${high}°）`;
     shichenBadge.textContent = `${r.shichen.name}（${r.shichen.range}时）`;
 
-    if (lastMountainIdx !== -1 && lastMountainIdx !== r.mtn.idx) {
-      audio.tick(false);
+    const microStep = Math.floor(normalizeDeg(deg) / 5);
+    if (lastMountainIdx !== -1) {
+      if (lastMountainIdx !== r.mtn.idx) {
+        audio.compassDetent(r.mtn.deg % 45 === 0);
+      } else if (lastMicroStep !== -1 && lastMicroStep !== microStep) {
+        audio.compassMicroTick();
+      }
     }
     lastMountainIdx = r.mtn.idx;
+    lastMicroStep = microStep;
   }
 
   // Instantiate mobile sensor manager (Magnetic North + Spirit-Level Tilt)
@@ -260,7 +267,7 @@ function bootstrap(): void {
     onStatusChange: (active, msg) => {
       btnSensor.setAttribute("aria-pressed", String(active));
       sensorLabel.textContent = active ? "感应中" : "实景感应";
-      if (active) audio.tick(true);
+      if (active) audio.lockClick();
       if (msg) showNotice(msg, 3800);
       if (!active) {
         compass.setTilt(0, 0);
@@ -290,7 +297,8 @@ function bootstrap(): void {
     trackEl: document.getElementById("vernierTrack")!,
     hintEl: document.getElementById("vernierSubHint")!,
     initialScenario: currentScenario,
-    onTick: () => audio.tick(false),
+    onTick: () => audio.vernierDetent(),
+    onMicroTick: () => audio.vernierMicroTick(),
     onChange: (scenario) => {
       currentScenario = scenario;
       updateReadout(currentHeading);
@@ -545,19 +553,31 @@ function bootstrap(): void {
     });
   });
 
-  const applyManualTilt = (): void => {
+  let lastSliderTiltKey = "0,0";
+  const applyManualTilt = (withAudio = false): void => {
     const tx = Number(tiltXSlider.value);
     const ty = Number(tiltYSlider.value);
     compass.setTilt(tx, ty);
     syncSpiritLevelUI(tx, ty);
+    if (withAudio) {
+      const key = `${Math.round(tx / 2)},${Math.round(ty / 2)}`;
+      if (key !== lastSliderTiltKey) {
+        lastSliderTiltKey = key;
+        if (tx === 0 || ty === 0) {
+          audio.vernierDetent();
+        } else {
+          audio.vernierMicroTick();
+        }
+      }
+    }
   };
-  tiltXSlider.addEventListener("input", applyManualTilt);
-  tiltYSlider.addEventListener("input", applyManualTilt);
+  tiltXSlider.addEventListener("input", () => applyManualTilt(true));
+  tiltYSlider.addEventListener("input", () => applyManualTilt(true));
   document.getElementById("btnResetTilt")!.addEventListener("click", () => {
     tiltXSlider.value = "0";
     tiltYSlider.value = "0";
-    applyManualTilt();
-    audio.tick(false);
+    applyManualTilt(false);
+    audio.vernierDetent();
   });
 
   // Initial sync & startup orientation permission check

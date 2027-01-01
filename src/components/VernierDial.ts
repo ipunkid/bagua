@@ -6,12 +6,14 @@ export interface VernierDialOptions {
   initialScenario: ScenarioId;
   onChange: (scenario: ScenarioId, isFinal: boolean) => void;
   onTick: () => void;
+  onMicroTick?: () => void;
 }
 
 /**
  * Tactile horizontal vernier dial picker (横向刻度拨盘) with:
  * - Native Scroll Snap Events (scrollsnapchanging + scrollsnapchange) + rAF fallback
  * - Real-time center-distance perspective scale & opacity
+ * - Fine ruler micro-ticks while scrubbing + weighted damped detent on each slot
  * - Mouse drag-to-scrub, horizontal wheel scrolling, tap-to-center & roving tabindex
  */
 export class VernierDial {
@@ -20,6 +22,7 @@ export class VernierDial {
   private items: HTMLButtonElement[] = [];
   private opts: VernierDialOptions;
   private lastIndex = 0;
+  private lastMicroBucket = -1;
   private isReady = false;
   private prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -100,6 +103,19 @@ export class VernierDial {
     });
   }
 
+  private checkMicroTick(): void {
+    if (!this.isReady || !this.opts.onMicroTick) return;
+    // 68px per item with 7 ticks -> ~17px per fine damped step between major detents
+    const bucket = Math.round(this.trackEl.scrollLeft / 17);
+    if (this.lastMicroBucket !== -1 && bucket !== this.lastMicroBucket) {
+      // Skip micro-tick right on major slot centers (where the heavier vernierDetent plays)
+      if (Math.abs(bucket % 4) !== 0) {
+        this.opts.onMicroTick();
+      }
+    }
+    this.lastMicroBucket = bucket;
+  }
+
   private applyPending(idx: number): void {
     if (idx < 0 || !this.items[idx]) return;
     this.items.forEach((el, i) => el.classList.toggle("is-pending", i === idx));
@@ -175,6 +191,7 @@ export class VernierDial {
           paintRaf = requestAnimationFrame(() => {
             paintRaf = null;
             this.paintPerspective();
+            this.checkMicroTick();
           });
         },
         { passive: true }
@@ -189,6 +206,7 @@ export class VernierDial {
             rafId = requestAnimationFrame(() => {
               rafId = null;
               this.paintPerspective();
+              this.checkMicroTick();
               this.applyPending(this.findClosestIndex());
             });
           }
