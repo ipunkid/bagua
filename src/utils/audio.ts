@@ -3,7 +3,7 @@
  * (Kenney Interface & RPG Audio via soundcn), decoded into Web Audio API AudioBuffers:
  * - Pre-fetches raw MP3 ArrayBuffers on page load so decoding takes <5ms on first gesture.
  * - Unlocks AudioContext on first touch/click with a 1-sample silent buffer + iOS 17+
- *   navigator.audioSession.type = "ambient" so UI foley does not show the Dynamic Island indicator.
+ *   navigator.audioSession.type = "playback" so sound stays audible even when silent mode is on.
  * - Shapes playbackRate and warm low-pass filtering for silky, oil-damped rotary & vernier feel.
  */
 
@@ -113,12 +113,12 @@ export class MechanicalAudio {
 
   private configureAudioSession(): void {
     try {
-      // Use "ambient" (AVAudioSessionCategoryAmbient) for UI foley so iOS Safari
-      // mixes quietly with other audio and does NOT trigger the Dynamic Island
-      // / Now Playing media indicator at the top of the screen.
+      // On iOS Safari / PWA, "ambient" and "transient" are muted whenever the
+      // hardware Ring/Silent switch is on. "playback" is required for Web Audio
+      // to stay reliably audible in silent mode.
       const nav = navigator as Navigator & { audioSession?: { type: string } };
-      if (nav.audioSession && nav.audioSession.type !== "ambient") {
-        nav.audioSession.type = "ambient";
+      if (nav.audioSession && nav.audioSession.type !== "playback") {
+        nav.audioSession.type = "playback";
       }
     } catch {
       // Ignore if AudioSession API is unavailable

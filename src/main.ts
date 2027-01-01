@@ -28,6 +28,7 @@ interface SavedReadingItem {
 
 const HISTORY_STORAGE_KEY = "zhouyi_compass_history_v1";
 const SENSOR_PREF_STORAGE_KEY = "zhouyi_sensor_permission_v1";
+const SOUND_PREF_STORAGE_KEY = "zhouyi_sound_enabled_v1";
 
 type SensorPref = "granted" | "paused" | null;
 
@@ -48,6 +49,24 @@ function saveSensorPref(pref: SensorPref): void {
     } else {
       localStorage.setItem(SENSOR_PREF_STORAGE_KEY, pref);
     }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadSoundPref(): boolean {
+  try {
+    const val = localStorage.getItem(SOUND_PREF_STORAGE_KEY);
+    if (val === "0" || val === "false") return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function saveSoundPref(enabled: boolean): void {
+  try {
+    localStorage.setItem(SOUND_PREF_STORAGE_KEY, enabled ? "1" : "0");
   } catch {
     // Ignore storage errors
   }
@@ -146,6 +165,15 @@ function bootstrap(): void {
   const btnSound = document.getElementById("btnSound")!;
   const iconSoundOn = document.getElementById("iconSoundOn")!;
   const iconSoundOff = document.getElementById("iconSoundOff")!;
+
+  const syncSoundUI = (enabled: boolean): void => {
+    btnSound.setAttribute("aria-pressed", String(enabled));
+    iconSoundOn.hidden = !enabled;
+    iconSoundOff.hidden = enabled;
+  };
+  const initialSoundEnabled = loadSoundPref();
+  audio.setEnabled(initialSoundEnabled);
+  syncSoundUI(initialSoundEnabled);
 
   const btnHistory = document.getElementById("btnHistory")!;
   const historyBadge = document.getElementById("historyBadge")!;
@@ -463,17 +491,28 @@ function bootstrap(): void {
     }
 
     if (savedPref === "granted") {
-      // Previously enabled: never show reminder again; silently resume on first gesture if iOS needs one
+      // Previously enabled: never show reminder again.
       sensorPromptCard.hidden = true;
-      const autoResume = (): void => {
-        window.removeEventListener("touchend", autoResume, true);
+      if (!CompassSensorManager.requiresExplicitPermission()) {
+        // Android / non-iOS: start immediately without waiting for a tap
+        await enableSensorsAndPersist(true, true);
+        return;
+      }
+
+      // iOS requires a real click gesture to re-confirm DeviceOrientationEvent permission
+      // after a cold start; ignore clicks on #btnSensor itself to avoid racing its handler.
+      const autoResume = (ev: Event): void => {
+        const target = ev.target as Node | null;
+        if (target && btnSensor.contains(target)) {
+          window.removeEventListener("click", autoResume, true);
+          return;
+        }
         window.removeEventListener("click", autoResume, true);
         if (!sensors.isActive() && loadSensorPref() === "granted") {
           void enableSensorsAndPersist(true, false);
         }
       };
-      window.addEventListener("touchend", autoResume, { capture: true, once: true });
-      window.addEventListener("click", autoResume, { capture: true, once: true });
+      window.addEventListener("click", autoResume, true);
       return;
     }
 
@@ -488,10 +527,9 @@ function bootstrap(): void {
   btnSound.addEventListener("click", () => {
     const nextEnabled = !audio.enabled;
     audio.setEnabled(nextEnabled);
+    saveSoundPref(nextEnabled);
     if (nextEnabled) audio.unlock();
-    btnSound.setAttribute("aria-pressed", String(audio.enabled));
-    iconSoundOn.hidden = !audio.enabled;
-    iconSoundOff.hidden = audio.enabled;
+    syncSoundUI(audio.enabled);
     if (audio.enabled) audio.tick(true);
   });
 
