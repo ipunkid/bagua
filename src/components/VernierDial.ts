@@ -93,13 +93,42 @@ export class VernierDial {
   private paintPerspective(): void {
     const trackCenter = this.trackEl.scrollLeft + this.trackEl.clientWidth / 2;
     const halfW = Math.max(1, this.trackEl.clientWidth / 2);
+    const reduced = this.prefersReducedMotion.matches;
+
     this.items.forEach((item) => {
       const itemCenter = item.offsetLeft + item.offsetWidth / 2;
-      const norm = Math.min(1, Math.abs(trackCenter - itemCenter) / halfW);
-      const scale = this.prefersReducedMotion.matches ? 1 : 1 - norm * 0.14;
-      const opacity = 1 - norm * 0.54;
-      item.style.transform = `scale(${scale.toFixed(3)})`;
+      const dist = Math.abs(trackCenter - itemCenter);
+      const norm = Math.min(1, dist / halfW);
+      // Smooth bell-curve focus (1.0 at center, 0.0 beyond ~88px)
+      const focus = Math.max(0, 1 - dist / 88);
+      const smoothFocus = focus * focus * (3 - 2 * focus);
+
+      const labelScale = reduced ? 1 : 0.92 + smoothFocus * 0.34; // 0.92 -> 1.26
+      const opacity = 0.42 + (1 - norm) * 0.58;
+      item.style.setProperty("--label-scale", labelScale.toFixed(3));
       item.style.opacity = opacity.toFixed(3);
+
+      // Magnify surrounding tick bars smoothly relative to each tick's exact distance to center
+      const ticks = item.querySelectorAll<HTMLElement>(".vernier-ticks i");
+      const count = ticks.length;
+      if (count > 0) {
+        const itemLeft = item.offsetLeft;
+        const itemW = item.offsetWidth;
+        ticks.forEach((tick, tIdx) => {
+          const tickX = itemLeft + ((tIdx + 0.5) / count) * itemW;
+          const tickDist = Math.abs(trackCenter - tickX);
+          const tFocus = Math.max(0, 1 - tickDist / 64);
+          const tSmooth = tFocus * tFocus * (3 - 2 * tFocus);
+          const isMajor = tick.classList.contains("major");
+          const scaleY = reduced ? 1 : isMajor ? 1 + tSmooth * 0.32 : 1 + tSmooth * 0.52;
+          const scaleX = reduced ? 1 : 1 + tSmooth * 0.35;
+          tick.style.transform = `scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+          if (!isMajor) {
+            const alpha = 0.18 + tSmooth * 0.36;
+            tick.style.backgroundColor = `rgba(29, 28, 26, ${alpha.toFixed(3)})`;
+          }
+        });
+      }
     });
   }
 
