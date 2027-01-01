@@ -113,8 +113,20 @@
         </div>
       </header>
 
-      <!-- MAGNETIC INTERFERENCE / CALIBRATION BANNER (shown only if needed) -->
+      <!-- MAGNETIC INTERFERENCE / CALIBRATION BANNER (floating, never shifts layout) -->
       <div id="sensorNotice" class="sensor-notice" role="status" aria-live="polite" hidden></div>
+
+      <!-- FIRST-TIME SENSOR PERMISSION REMINDER (floating card, suppressed once granted) -->
+      <aside id="sensorPromptCard" class="sensor-prompt-card" role="region" aria-label="开启方向传感器提醒" hidden>
+        <div class="sensor-prompt-copy">
+          <div class="sensor-prompt-title">尚未开启方向传感器</div>
+          <div class="sensor-prompt-desc">授权后可随手机实时指北，并联动水平仪呈现 3D 微微倾斜；开启后下次将自动保留设置。</div>
+        </div>
+        <div class="sensor-prompt-actions">
+          <button id="btnPromptEnableSensor" type="button" class="sensor-prompt-primary">开启感应</button>
+          <button id="btnPromptDismissSensor" type="button" class="sensor-prompt-ghost">暂不</button>
+        </div>
+      </aside>
 
       <!-- EDITORIAL HEADING TELEMETRY (Noto Serif SC) -->
       <section class="bearing-header" aria-label="当前方位读数">

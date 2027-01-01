@@ -27,6 +27,31 @@ interface SavedReadingItem {
 }
 
 const HISTORY_STORAGE_KEY = "zhouyi_compass_history_v1";
+const SENSOR_PREF_STORAGE_KEY = "zhouyi_sensor_permission_v1";
+
+type SensorPref = "granted" | "paused" | null;
+
+function loadSensorPref(): SensorPref {
+  try {
+    const val = localStorage.getItem(SENSOR_PREF_STORAGE_KEY);
+    if (val === "granted" || val === "paused") return val;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSensorPref(pref: SensorPref): void {
+  try {
+    if (pref === null) {
+      localStorage.removeItem(SENSOR_PREF_STORAGE_KEY);
+    } else {
+      localStorage.setItem(SENSOR_PREF_STORAGE_KEY, pref);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function loadHistory(): SavedReadingItem[] {
   try {
@@ -360,11 +385,91 @@ function bootstrap(): void {
     });
   }
 
+  const sensorPromptCard = document.getElementById("sensorPromptCard")!;
+  const btnPromptEnableSensor = document.getElementById("btnPromptEnableSensor")!;
+  const btnPromptDismissSensor = document.getElementById("btnPromptDismissSensor")!;
+
+  async function enableSensorsAndPersist(silent = false, skipPermissionRequest = false): Promise<boolean> {
+    const ok = await sensors.start({ silent, skipPermissionRequest });
+    if (ok) {
+      saveSensorPref("granted");
+      sensorPromptCard.hidden = true;
+    }
+    return ok;
+  }
+
   // Wire controls
   btnSensor.addEventListener("click", () => {
     audio.unlock();
-    void sensors.toggle();
+    sensorPromptCard.hidden = true;
+    if (sensors.isActive()) {
+      sensors.stop();
+      saveSensorPref("paused");
+    } else {
+      void enableSensorsAndPersist(false, false);
+    }
   });
+
+  btnPromptEnableSensor.addEventListener("click", () => {
+    audio.unlock();
+    void enableSensorsAndPersist(false, false);
+  });
+
+  btnPromptDismissSensor.addEventListener("click", () => {
+    audio.unlock();
+    audio.tick(false);
+    sensorPromptCard.hidden = true;
+  });
+
+  /**
+   * Default startup sensor check:
+   * 1. Probe passively (~550ms) to see if the device is already streaming orientation data.
+   *    - If yes: persist "granted" and auto-start silently (unless user explicitly paused it), never prompting.
+   * 2. If not active yet on a mobile sensor-capable device:
+   *    - If previously "granted": DO NOT show the reminder again; silently auto-resume on the user's
+   *      first touch/click (for iOS cold-start gesture requirement).
+   *    - If never granted before (null): display the floating reminder card prompting to enable sensor access.
+   */
+  async function checkInitialSensorPermission(): Promise<void> {
+    const savedPref = loadSensorPref();
+    const alreadyStreaming = await sensors.probeActive(550);
+
+    if (alreadyStreaming) {
+      if (savedPref !== "paused") {
+        await enableSensorsAndPersist(true, true);
+      } else {
+        // Sensor is permitted by browser, user just paused it previously — do not prompt
+        sensorPromptCard.hidden = true;
+      }
+      return;
+    }
+
+    if (!CompassSensorManager.isMobileSensorDevice()) {
+      return;
+    }
+
+    if (savedPref === "granted") {
+      // Previously enabled: never show reminder again; silently resume on first gesture if iOS needs one
+      sensorPromptCard.hidden = true;
+      const autoResume = (): void => {
+        window.removeEventListener("touchend", autoResume, true);
+        window.removeEventListener("click", autoResume, true);
+        if (!sensors.isActive() && loadSensorPref() === "granted") {
+          void enableSensorsAndPersist(true, false);
+        }
+      };
+      window.addEventListener("touchend", autoResume, { capture: true, once: true });
+      window.addEventListener("click", autoResume, { capture: true, once: true });
+      return;
+    }
+
+    if (savedPref === "paused") {
+      return;
+    }
+
+    // Never enabled yet and sensor is not active -> gently remind the user
+    sensorPromptCard.hidden = false;
+  }
 
   btnSound.addEventListener("click", () => {
     audio.unlock();
@@ -455,10 +560,11 @@ function bootstrap(): void {
     audio.tick(false);
   });
 
-  // Initial sync
+  // Initial sync & startup orientation permission check
   renderHistory();
   updateReadout(currentHeading);
   syncSpiritLevelUI(0, 0);
+  void checkInitialSensorPermission();
 }
 
 bootstrap();

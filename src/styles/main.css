@@ -273,6 +273,84 @@ button {
   letter-spacing: 0.06em;
 }
 
+/* Floating first-time orientation sensor permission reminder card */
+.sensor-prompt-card {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 8px);
+  max-width: 388px;
+  z-index: 40;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(253, 252, 249, 0.96);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(154, 120, 56, 0.42);
+  box-shadow: 0 16px 36px rgba(29, 28, 26, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sensor-prompt-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.sensor-prompt-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  letter-spacing: 0.08em;
+}
+
+.sensor-prompt-desc {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  letter-spacing: 0.04em;
+}
+
+.sensor-prompt-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.sensor-prompt-primary {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #1d1c1a;
+  background: #1d1c1a;
+  color: #f9f6ef;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.sensor-prompt-primary:hover {
+  background: #2e2b26;
+}
+
+.sensor-prompt-ghost {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+.sensor-prompt-ghost:hover {
+  color: var(--ink-primary);
+}
+
 /* ---------------- EDITORIAL BEARING READOUT (Noto Serif SC) ---------------- */
 .bearing-header {
   text-align: center;

@@ -26,7 +26,8 @@ interface DeviceOrientationConstructorWithPermission {
 
 /**
  * Unified mobile compass + spirit-level orientation sensor manager:
- * - iOS Safari: calls DeviceOrientationEvent.requestPermission() and reads webkitCompassHeading.
+ * - Probes on startup whether orientation events are already actively streaming.
+ * - iOS Safari: calls DeviceOrientationEvent.requestPermission() inside user gesture and reads webkitCompassHeading.
  * - Android Chrome: prefers deviceorientationabsolute with screen orientation compensation.
  * - Simultaneously streams compensated (beta, gamma) tilt angles to drive BOTH the spirit bubble
  *   and the subtle 3D physical tilt of the brass compass.
@@ -45,39 +46,118 @@ export class CompassSensorManager {
     return this.active;
   }
 
-  public async toggle(): Promise<void> {
-    if (this.active) {
-      this.stop();
-      return;
-    }
-    await this.start();
+  public static requiresExplicitPermission(): boolean {
+    if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) return false;
+    const ctor = DeviceOrientationEvent as unknown as DeviceOrientationConstructorWithPermission;
+    return typeof ctor.requestPermission === "function";
   }
 
-  public async start(): Promise<void> {
+  public static isMobileSensorDevice(): boolean {
+    if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) return false;
+    if (CompassSensorManager.requiresExplicitPermission()) return true;
+    const coarsePointer = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    const mobileUA = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    return coarsePointer || mobileUA;
+  }
+
+  /**
+   * Passively checks whether the browser is already delivering real orientation sensor readings
+   * (for example, Android Chrome with motion sensors allowed, or iOS Safari where permission
+   * is already active in the current session).
+   */
+  public probeActive(timeoutMs = 550): Promise<boolean> {
+    if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) {
+      return Promise.resolve(false);
+    }
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const eventName =
+        "ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation";
+
+      const cleanup = (): void => {
+        window.removeEventListener(eventName, onProbe, true);
+        if (eventName !== "deviceorientation") {
+          window.removeEventListener("deviceorientation", onProbe, true);
+        }
+        clearTimeout(timer);
+      };
+
+      const onProbe = (raw: Event): void => {
+        if (settled) return;
+        const e = raw as IOSDeviceOrientationEvent;
+        const hasCompass =
+          typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading);
+        const hasAngles =
+          (typeof e.alpha === "number" && e.alpha !== null) ||
+          (typeof e.beta === "number" && e.beta !== null) ||
+          (typeof e.gamma === "number" && e.gamma !== null);
+        if (hasCompass || hasAngles) {
+          settled = true;
+          cleanup();
+          resolve(true);
+        }
+      };
+
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(false);
+      }, timeoutMs);
+
+      window.addEventListener(eventName, onProbe, true);
+      if (eventName !== "deviceorientation") {
+        window.addEventListener("deviceorientation", onProbe, true);
+      }
+    });
+  }
+
+  public async toggle(): Promise<boolean> {
+    if (this.active) {
+      this.stop();
+      return false;
+    }
+    return this.start({ silent: false });
+  }
+
+  public async start(options: { silent?: boolean; skipPermissionRequest?: boolean } = {}): Promise<boolean> {
+    const { silent = false, skipPermissionRequest = false } = options;
+
     if (!("DeviceOrientationEvent" in window)) {
-      this.callbacks.onStatusChange(false, "当前设备不支持方向传感器，可继续直接拖拽罗盘体验。");
-      return;
+      if (!silent) {
+        this.callbacks.onStatusChange(false, "当前设备不支持方向传感器，可继续直接拖拽罗盘体验。");
+      }
+      return false;
     }
 
     try {
       const ctor = DeviceOrientationEvent as unknown as DeviceOrientationConstructorWithPermission;
-      if (typeof ctor.requestPermission === "function") {
+      if (!skipPermissionRequest && typeof ctor.requestPermission === "function") {
         const permission = await ctor.requestPermission();
         if (permission !== "granted") {
-          this.callbacks.onStatusChange(false, "未获得动作与方向权限，请在系统设置中开启或手动拨盘。");
-          return;
+          if (!silent) {
+            this.callbacks.onStatusChange(false, "未获得动作与方向权限，请在系统设置中开启或手动拨盘。");
+          }
+          return false;
         }
       }
 
       this.active = true;
-      const eventName = "ondeviceorientationabsolute" in window
-        ? "deviceorientationabsolute"
-        : "deviceorientation";
+      const eventName =
+        "ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation";
       window.addEventListener(eventName, this.boundHandler, true);
-      this.callbacks.onStatusChange(true, "已开启实景感应，水平仪正实时联动罗盘 3D 倾角。");
+      this.callbacks.onStatusChange(
+        true,
+        silent ? undefined : "已开启实景感应，水平仪正实时联动罗盘 3D 倾角。"
+      );
+      return true;
     } catch {
       this.active = false;
-      this.callbacks.onStatusChange(false, "实景感应需在移动端 HTTPS 环境下由点击触发，当前可手动拨盘。");
+      if (!silent) {
+        this.callbacks.onStatusChange(false, "实景感应需在移动端 HTTPS 环境下由点击触发，当前可手动拨盘。");
+      }
+      return false;
     }
   }
 
