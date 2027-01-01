@@ -30,12 +30,17 @@ html,
 body {
   margin: 0;
   padding: 0;
-  min-height: 100dvh;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f7f5f0 58%, #f0ede5 100%);
   color: var(--ink-primary);
   font-family: var(--font-editorial);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  touch-action: manipulation;
 }
 
 button,
@@ -49,24 +54,29 @@ button {
   cursor: pointer;
 }
 
-/* Main centered airy mobile-first column */
+/* Single-screen locked viewport: zero vertical page scroll */
 .app-root {
-  min-height: 100dvh;
+  height: 100%;
+  height: 100dvh;
   width: 100%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(14px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+  padding: max(8px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom));
 }
 
 .instrument-stage {
+  position: relative;
   width: 100%;
   max-width: 420px;
-  min-height: min(820px, calc(100dvh - 30px));
+  height: 100%;
+  max-height: 820px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: clamp(2px, 0.8dvh, 8px);
+  overflow: hidden;
 }
 
 /* ---------------- TOP BAR & LIVE SPIRIT LEVEL ---------------- */
@@ -74,14 +84,15 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .spirit-cluster {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 4px 10px 4px 4px;
+  gap: 8px;
+  padding: 3px 9px 3px 3px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
@@ -95,8 +106,8 @@ button {
 }
 
 .spirit-vial {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   background: radial-gradient(circle at 35% 30%, #ffffff, #ece9e0 85%);
   border: 1px solid rgba(29, 28, 26, 0.14);
@@ -109,16 +120,16 @@ button {
 }
 
 .spirit-ring-mark {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 999px;
   border: 1px solid rgba(29, 28, 26, 0.16);
   position: absolute;
 }
 
 .spirit-dot {
-  width: 8px;
-  height: 8px;
+  width: 7.5px;
+  height: 7.5px;
   border-radius: 999px;
   background: radial-gradient(circle at 35% 35%, #6bc284, #2f7d4b);
   box-shadow: 0 1px 3px rgba(47, 125, 75, 0.35);
@@ -140,27 +151,27 @@ button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .spirit-status {
-  font-size: 11.5px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   color: #467452;
 }
 
 .spirit-angles {
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .pill-icon-btn,
@@ -176,16 +187,16 @@ button {
 }
 
 .pill-icon-btn {
-  height: 30px;
-  padding: 0 11px;
-  gap: 6px;
-  font-size: 11.5px;
+  height: 29px;
+  padding: 0 10px;
+  gap: 5px;
+  font-size: 11px;
   letter-spacing: 0.08em;
 }
 
 .circle-icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 29px;
+  height: 29px;
   padding: 0;
 }
 
@@ -241,14 +252,23 @@ button {
   justify-content: center;
 }
 
+/* Floating overlay notice so showing it never pushes layout or causes scroll */
 .sensor-notice {
-  margin-top: 2px;
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 12px);
+  max-width: 370px;
+  z-index: 30;
   padding: 7px 12px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(154, 120, 56, 0.28);
+  background: rgba(253, 252, 249, 0.94);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(154, 120, 56, 0.34);
+  box-shadow: 0 8px 22px rgba(29, 28, 26, 0.1);
   color: var(--ink-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
   text-align: center;
   letter-spacing: 0.06em;
 }
@@ -256,11 +276,12 @@ button {
 /* ---------------- EDITORIAL BEARING READOUT (Noto Serif SC) ---------------- */
 .bearing-header {
   text-align: center;
-  padding: 10px 0 4px;
+  padding: clamp(2px, 0.9dvh, 8px) 0 0;
+  flex-shrink: 0;
 }
 
 .bearing-deg {
-  font-size: 40px;
+  font-size: clamp(28px, 4.6dvh, 40px);
   font-weight: 400;
   line-height: 1;
   letter-spacing: -0.01em;
@@ -269,11 +290,11 @@ button {
 }
 
 .bearing-sub {
-  margin-top: 8px;
+  margin-top: clamp(4px, 0.8dvh, 8px);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: clamp(12px, 1.7dvh, 13.5px);
   letter-spacing: 0.2em;
   color: var(--ink-secondary);
 }
@@ -288,23 +309,29 @@ button {
 }
 
 .bearing-sitface {
-  margin-top: 5px;
-  font-size: 11.5px;
+  margin-top: 3px;
+  font-size: 11px;
   color: var(--ink-muted);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.15em;
 }
 
-/* ---------------- 3D ANTIQUE BRASS COMPASS STAGE ---------------- */
+/* ---------------- 3D ANTIQUE BRASS COMPASS STAGE (Flex-Adaptive) ---------------- */
 .compass-section {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 0;
+  padding: clamp(2px, 0.8dvh, 8px) 0;
 }
 
 .compass-3d-viewport {
   position: relative;
-  width: min(86vw, 336px);
+  height: 100%;
+  max-height: min(334px, 44dvh, 84vw);
+  width: auto;
+  max-width: min(334px, 84vw);
   aspect-ratio: 1 / 1;
   perspective: 960px;
   touch-action: none;
@@ -392,13 +419,14 @@ button {
 .bottom-deck {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: clamp(7px, 1.35dvh, 13px);
+  flex-shrink: 0;
 }
 
 .vernier-dial-wrap {
   position: relative;
   width: 100%;
-  padding-top: 12px;
+  padding-top: 10px;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -425,7 +453,7 @@ button {
 
 .vernier-pointer-line {
   width: 1.5px;
-  height: 15px;
+  height: 14px;
   margin-top: 2px;
   background: var(--cinnabar);
   border-radius: 999px;
@@ -462,7 +490,7 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 2px 0 4px;
+  padding: 2px 0 3px;
   background: transparent;
   border: none;
   color: var(--ink-muted);
@@ -477,32 +505,32 @@ button {
 
 .vernier-ticks {
   width: 68px;
-  height: 16px;
+  height: 15px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   padding-inline: 2px;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   pointer-events: none;
 }
 
 .vernier-ticks i {
   display: block;
   width: 1px;
-  height: 7px;
+  height: 6.5px;
   background: rgba(29, 28, 26, 0.2);
   border-radius: 1px;
 }
 
 .vernier-ticks i.major {
   width: 1.25px;
-  height: 14px;
+  height: 13px;
   background: rgba(29, 28, 26, 0.46);
   transition: background-color 0.16s ease;
 }
 
 .vernier-label {
-  font-size: 13.5px;
+  font-size: 13px;
   letter-spacing: 0.14em;
   line-height: 1.2;
   white-space: nowrap;
@@ -519,11 +547,11 @@ button {
 }
 
 .vernier-hint {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   text-align: center;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--ink-muted);
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
 }
 
 /* ---------------- CTA & FOLDED SLIP PEEK ---------------- */
@@ -534,19 +562,19 @@ button {
 
 .draw-slip-btn {
   width: 100%;
-  max-width: 248px;
-  padding: 12px 24px;
+  max-width: 244px;
+  padding: clamp(9px, 1.4dvh, 12px) 22px;
   border-radius: 999px;
   border: 1px solid #1d1c1a;
   background: #1d1c1a;
   color: #f9f6ef;
-  font-size: 14.5px;
+  font-size: 14px;
   letter-spacing: 0.26em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  box-shadow: 0 12px 26px rgba(29, 28, 26, 0.16);
+  box-shadow: 0 10px 24px rgba(29, 28, 26, 0.16);
   transition: background-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
 }
 
@@ -568,8 +596,8 @@ button {
 
 .slip-peek-card {
   width: 100%;
-  padding: 11px 14px;
-  border-radius: 14px;
+  padding: clamp(8px, 1.2dvh, 11px) 13px;
+  border-radius: 13px;
   border: 1px solid var(--hairline);
   background: rgba(255, 255, 255, 0.78);
   box-shadow: 0 4px 16px rgba(29, 28, 26, 0.04);

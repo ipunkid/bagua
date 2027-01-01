@@ -95,6 +95,7 @@ function bootstrap(): void {
   let history: SavedReadingItem[] = loadHistory();
 
   const audio = new MechanicalAudio();
+  audio.bindGlobalUnlock();
 
   // DOM references
   const readoutDeg = document.getElementById("readoutDeg")!;
@@ -361,19 +362,27 @@ function bootstrap(): void {
 
   // Wire controls
   btnSensor.addEventListener("click", () => {
+    audio.unlock();
     void sensors.toggle();
   });
 
   btnSound.addEventListener("click", () => {
+    audio.unlock();
     audio.enabled = !audio.enabled;
     btnSound.setAttribute("aria-pressed", String(audio.enabled));
     iconSoundOn.hidden = !audio.enabled;
     iconSoundOff.hidden = audio.enabled;
-    if (audio.enabled) audio.tick(false);
+    if (audio.enabled) audio.tick(true);
   });
 
-  document.getElementById("btnLockReading")!.addEventListener("click", () => openPaperSlip(true));
-  document.getElementById("btnPreviewCard")!.addEventListener("click", () => openPaperSlip(true));
+  document.getElementById("btnLockReading")!.addEventListener("click", () => {
+    audio.unlock();
+    openPaperSlip(true);
+  });
+  document.getElementById("btnPreviewCard")!.addEventListener("click", () => {
+    audio.unlock();
+    openPaperSlip(true);
+  });
   document.getElementById("btnSavePoster")!.addEventListener("click", () => {
     if (!activeSlipReading) return;
     audio.tick(false);

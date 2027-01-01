@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bezel" cx="35%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#f0d99a"/>
+      <stop offset="45%" stop-color="#b58d45"/>
+      <stop offset="85%" stop-color="#694d1f"/>
+      <stop offset="100%" stop-color="#36250d"/>
+    </radialGradient>
+    <radialGradient id="face" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#e8ce89"/>
+      <stop offset="52%" stop-color="#ba9249"/>
+      <stop offset="100%" stop-color="#6e5020"/>
+    </radialGradient>
+    <radialGradient id="pool" cx="36%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#f2dfa9"/>
+      <stop offset="65%" stop-color="#ad8641"/>
+      <stop offset="100%" stop-color="#5a4018"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#f7f5f0"/>
+  <circle cx="64" cy="64" r="50" fill="url(#bezel)" stroke="#3d2b11" stroke-width="2"/>
+  <circle cx="64" cy="64" r="43" fill="url(#face)" stroke="#443013" stroke-width="1.5"/>
+  <!-- Simplified Bagua trigrams at N/E/S/W -->
+  <g fill="#2b1d0b">
+    <!-- Top (Qian) -->
+    <rect x="55" y="25" width="18" height="2.4" rx="1"/>
+    <rect x="55" y="29" width="18" height="2.4" rx="1"/>
+    <rect x="55" y="33" width="18" height="2.4" rx="1"/>
+    <!-- Bottom (Kun) -->
+    <rect x="55" y="92.5" width="7.5" height="2.4" rx="1"/><rect x="65.5" y="92.5" width="7.5" height="2.4" rx="1"/>
+    <rect x="55" y="96.5" width="7.5" height="2.4" rx="1"/><rect x="65.5" y="96.5" width="7.5" height="2.4" rx="1"/>
+    <rect x="55" y="100.5" width="7.5" height="2.4" rx="1"/><rect x="65.5" y="100.5" width="7.5" height="2.4" rx="1"/>
+    <!-- Left -->
+    <rect x="25" y="55" width="2.4" height="18" rx="1"/>
+    <rect x="29" y="55" width="2.4" height="7.5" rx="1"/><rect x="29" y="65.5" width="2.4" height="7.5" rx="1"/>
+    <rect x="33" y="55" width="2.4" height="18" rx="1"/>
+    <!-- Right -->
+    <rect x="92.5" y="55" width="2.4" height="7.5" rx="1"/><rect x="92.5" y="65.5" width="2.4" height="7.5" rx="1"/>
+    <rect x="96.5" y="55" width="2.4" height="18" rx="1"/>
+    <rect x="100.5" y="55" width="2.4" height="7.5" rx="1"/><rect x="100.5" y="65.5" width="2.4" height="7.5" rx="1"/>
+  </g>
+  <!-- Tianchi glass pool -->
+  <circle cx="64" cy="64" r="24" fill="url(#pool)" stroke="#3d2b11" stroke-width="2.2"/>
+  <line x1="64" y1="42" x2="64" y2="86" stroke="#b53226" stroke-width="1.2" stroke-opacity="0.7"/>
+  <line x1="42" y1="64" x2="86" y2="64" stroke="#b53226" stroke-width="1.2" stroke-opacity="0.7"/>
+  <!-- Diagonal Crimson & Gold Needle -->
+  <g transform="rotate(40 64 64)">
+    <polygon points="64,44 68.5,64 64,61.5 59.5,64" fill="#c43326"/>
+    <polygon points="64,84 68,64 64,66.5 60,64" fill="#f2d998" stroke="#4f3715" stroke-width="0.6"/>
+    <circle cx="64" cy="64" r="4" fill="#c59c4d" stroke="#2d1e0a" stroke-width="1.2"/>
+  </g>
+</svg>
