@@ -425,6 +425,7 @@ function bootstrap(): void {
     document.getElementById("dialogHexTitle")!.textContent = `第${numCn}卦 · ${r.hex.name}`;
     document.getElementById("dialogTrait")!.textContent = r.hex.trait;
     document.getElementById("dialogClassic")!.textContent = r.hex.classic;
+    document.getElementById("dialogClassicModern")!.textContent = `白话：${r.hex.modern}`;
     document.getElementById("dialogAdviceHeading")!.textContent = scen.titlePrefix;
     document.getElementById("dialogAdviceBody")!.textContent = scen.lead(r.upper, r.lower, r.hex);
     document.getElementById("dialogYi")!.textContent = r.hex.yi;

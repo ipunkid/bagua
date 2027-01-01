@@ -163,10 +163,14 @@ export async function exportPaperSlipPoster(reading: ReadingResult): Promise<voi
   const locLine = `${reading.upper.dir}${reading.upper.name}宫${reading.mtn.name}山 · ${reading.upper.name}上${reading.lower.name}下 · ${reading.wuxing}`;
   colX = drawVerticalText(ctx, locLine, colX - 4, bodyStartY, bodyMaxY, 33, 52);
 
-  // Col 3: Classical Quote
+  // Col 3: Classical Quote + Vernacular Note in distinct celadon-slate ink
   ctx.fillStyle = "#262420";
   ctx.font = `500 27px ${FONT_SERIF}`;
-  colX = drawVerticalText(ctx, reading.hex.classic, colX - 10, bodyStartY, bodyMaxY, 38, 52);
+  colX = drawVerticalText(ctx, reading.hex.classic, colX - 10, bodyStartY, bodyMaxY, 38, 48);
+
+  ctx.fillStyle = "#4c6b64";
+  ctx.font = `400 21px ${FONT_SERIF}`;
+  colX = drawVerticalText(ctx, `白话：${reading.hex.modern}`, colX + 4, bodyStartY, bodyMaxY, 30, 42);
 
   // Col 4: Scenario Advice
   ctx.fillStyle = "#3f3c36";
