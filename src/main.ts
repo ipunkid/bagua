@@ -1,0 +1,455 @@
+import "./styles/main.css";
+import {
+  SCENARIO_MAP,
+  computeReading,
+  normalizeDeg,
+  toChineseNum,
+  type DerivationMode,
+  type ReadingResult,
+  type ScenarioId
+} from "./data/zhouyi";
+import { MechanicalAudio } from "./utils/audio";
+import { CompassSensorManager } from "./utils/sensors";
+import { CompassDial } from "./components/CompassDial";
+import { VernierDial } from "./components/VernierDial";
+import { exportPaperSlipPoster } from "./utils/poster";
+
+interface SavedReadingItem {
+  id: string;
+  time: string;
+  deg: number;
+  dir: string;
+  scenario: ScenarioId;
+  scenarioLabel: string;
+  hexTitle: string;
+  trait: string;
+  headingVal: number;
+}
+
+const HISTORY_STORAGE_KEY = "zhouyi_compass_history_v1";
+
+function loadHistory(): SavedReadingItem[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(items: SavedReadingItem[]): void {
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(items.slice(0, 20)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function renderYaoStack(container: HTMLElement, linesTopDown: number[]): void {
+  container.innerHTML = "";
+  linesTopDown.forEach((isYang) => {
+    const row = document.createElement("span");
+    if (isYang) {
+      row.className = "yao-solid";
+    } else {
+      row.className = "yao-broken";
+      row.innerHTML = "<span></span><span></span>";
+    }
+    container.appendChild(row);
+  });
+}
+
+function setupDialogLightDismissFallback(dialogs: HTMLDialogElement[]): void {
+  dialogs.forEach((dlg) => {
+    dlg.addEventListener("close", () => {
+      dlg.returnValue = "";
+    });
+  });
+
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const isOutside = (e: PointerEvent, dialog: HTMLDialogElement): boolean => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    dialogs.forEach((dialog) => {
+      let pressedOutside = false;
+      dialog.addEventListener("pointerdown", (e) => {
+        pressedOutside = isOutside(e, dialog);
+      });
+      dialog.addEventListener("pointerup", (e) => {
+        if (pressedOutside && isOutside(e, dialog)) dialog.close();
+      });
+    });
+  }
+}
+
+function bootstrap(): void {
+  // Core state
+  let currentHeading = 180;
+  let currentScenario: ScenarioId = "oracle";
+  let derivationMode: DerivationMode = "time";
+  let lastMountainIdx = -1;
+  let activeSlipReading: ReadingResult | null = null;
+  let history: SavedReadingItem[] = loadHistory();
+
+  const audio = new MechanicalAudio();
+
+  // DOM references
+  const readoutDeg = document.getElementById("readoutDeg")!;
+  const readoutDir = document.getElementById("readoutDir")!;
+  const readoutGua = document.getElementById("readoutGua")!;
+  const readoutMtn = document.getElementById("readoutMtn")!;
+  const sitFaceText = document.getElementById("sitFaceText")!;
+
+  const spiritDot = document.getElementById("spiritDot")!;
+  const levelStatus = document.getElementById("levelStatus")!;
+  const tiltReadout = document.getElementById("tiltReadout")!;
+
+  const previewYao = document.getElementById("previewYao")!;
+  const previewTitle = document.getElementById("previewTitle")!;
+  const previewTag = document.getElementById("previewTag")!;
+  const previewSub = document.getElementById("previewSub")!;
+
+  const dialStage = document.getElementById("dialStage")!;
+  const compass3dBody = document.getElementById("compass3dBody")!;
+  const compassSvg = document.getElementById("compassSvg") as unknown as SVGSVGElement;
+  const dialSpecular = document.getElementById("dialSpecular")!;
+
+  const btnSensor = document.getElementById("btnSensor")!;
+  const sensorLabel = document.getElementById("sensorLabel")!;
+  const sensorNotice = document.getElementById("sensorNotice")!;
+
+  const btnSound = document.getElementById("btnSound")!;
+  const iconSoundOn = document.getElementById("iconSoundOn")!;
+  const iconSoundOff = document.getElementById("iconSoundOff")!;
+
+  const btnHistory = document.getElementById("btnHistory")!;
+  const historyBadge = document.getElementById("historyBadge")!;
+  const historyList = document.getElementById("historyList")!;
+  const btnClearHistory = document.getElementById("btnClearHistory")!;
+
+  const readingDialog = document.getElementById("readingDialog") as HTMLDialogElement;
+  const historyDialog = document.getElementById("historyDialog") as HTMLDialogElement;
+  const settingsDialog = document.getElementById("settingsDialog") as HTMLDialogElement;
+  const verticalScrollBox = document.getElementById("verticalScrollBox")!;
+
+  const shichenBadge = document.getElementById("shichenBadge")!;
+  const sliderMtnLabel = document.getElementById("sliderMtnLabel")!;
+  const tiltXSlider = document.getElementById("tiltXSlider") as HTMLInputElement;
+  const tiltYSlider = document.getElementById("tiltYSlider") as HTMLInputElement;
+  const tiltXVal = document.getElementById("tiltXVal")!;
+  const tiltYVal = document.getElementById("tiltYVal")!;
+
+  setupDialogLightDismissFallback([readingDialog, historyDialog, settingsDialog]);
+
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  function showNotice(msg: string, duration = 3600): void {
+    sensorNotice.textContent = msg;
+    sensorNotice.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => {
+      sensorNotice.hidden = true;
+    }, duration);
+  }
+
+  /**
+   * Synchronizes the top spirit level bubble + status label with the exact same
+   * (tiltX, tiltY) vector driving the 3D brass compass tilt.
+   */
+  function syncSpiritLevelUI(tiltX: number, tiltY: number): void {
+    const cx = Math.max(-28, Math.min(28, tiltX));
+    const cy = Math.max(-28, Math.min(28, tiltY));
+
+    // Real spirit-level physics: air bubble floats opposite to downward tilt
+    const bx = (-cx / 28) * 9;
+    const by = (-cy / 28) * 9;
+    spiritDot.style.transform = `translate3d(${bx.toFixed(1)}px, ${by.toFixed(1)}px, 0)`;
+
+    const mag = Math.hypot(cx, cy);
+    spiritDot.classList.remove("is-tilted", "is-steep");
+    if (mag < 5) {
+      levelStatus.textContent = "盘面水平";
+      levelStatus.style.color = "#467452";
+    } else if (mag < 15) {
+      levelStatus.textContent = "微微倾斜";
+      levelStatus.style.color = "#9a7838";
+      spiritDot.classList.add("is-tilted");
+    } else {
+      levelStatus.textContent = "倾斜较大";
+      levelStatus.style.color = "#b53226";
+      spiritDot.classList.add("is-steep");
+    }
+
+    tiltReadout.textContent = `${Math.round(cx)}° · ${Math.round(cy)}°`;
+    tiltXVal.textContent = `${Math.round(cx)}°`;
+    tiltYVal.textContent = `${Math.round(cy)}°`;
+    tiltXSlider.value = String(Math.round(Math.max(-25, Math.min(25, cx))));
+    tiltYSlider.value = String(Math.round(Math.max(-25, Math.min(25, cy))));
+  }
+
+  function updateReadout(deg: number): void {
+    const r = computeReading(deg, currentScenario, derivationMode);
+    readoutDeg.textContent = `${r.deg}°`;
+    readoutDir.textContent = r.upper.dir;
+    readoutGua.textContent = `${r.upper.name}宫`;
+    readoutMtn.textContent = `${r.mtn.name}山`;
+    sitFaceText.textContent = `坐${r.oppGua.name}向${r.upper.name} · 坐${r.oppMtn.name}向${r.mtn.name}`;
+
+    const numCn = toChineseNum(r.hex.num);
+    previewTitle.textContent = `第${numCn}卦 · ${r.hex.name}`;
+    previewTag.textContent = SCENARIO_MAP[r.scenario].label;
+    previewSub.textContent = `${r.upper.name}上${r.lower.name}下 · 五行${r.wuxing} · ${r.hex.trait}`;
+    renderYaoStack(previewYao, r.sixLinesTopDown);
+
+    dialStage.setAttribute("aria-valuenow", String(r.deg));
+    const low = normalizeDeg(r.mtn.deg - 7.5);
+    const high = normalizeDeg(r.mtn.deg + 7.5);
+    sliderMtnLabel.textContent = `${r.mtn.name}山（${low}°–${high}°）`;
+    shichenBadge.textContent = `${r.shichen.name}（${r.shichen.range}时）`;
+
+    if (lastMountainIdx !== -1 && lastMountainIdx !== r.mtn.idx) {
+      audio.tick(false);
+    }
+    lastMountainIdx = r.mtn.idx;
+  }
+
+  // Instantiate mobile sensor manager (Magnetic North + Spirit-Level Tilt)
+  const sensors = new CompassSensorManager({
+    onReading: ({ heading, tiltX, tiltY, accuracy }) => {
+      if (heading !== null) {
+        currentHeading = heading;
+        compass.setHeading(heading);
+        updateReadout(heading);
+      }
+      // Feed live phone tilt directly to BOTH the 3D brass compass and the spirit level
+      compass.setTilt(tiltX, tiltY);
+      syncSpiritLevelUI(tiltX, tiltY);
+
+      if (accuracy !== null && (accuracy < 0 || accuracy > 35)) {
+        showNotice("检测到周边磁干扰，请远离金属并以 ∞ 字轻晃手机校准。", 4500);
+      }
+    },
+    onStatusChange: (active, msg) => {
+      btnSensor.setAttribute("aria-pressed", String(active));
+      sensorLabel.textContent = active ? "感应中" : "实景感应";
+      if (active) audio.tick(true);
+      if (msg) showNotice(msg, 3800);
+      if (!active) {
+        compass.setTilt(0, 0);
+        syncSpiritLevelUI(0, 0);
+      }
+    }
+  });
+
+  // Instantiate 3D Antique Brass Mechanical Compass
+  const compass = new CompassDial({
+    svg: compassSvg,
+    stageEl: dialStage,
+    body3dEl: compass3dBody,
+    specularEl: dialSpecular,
+    isSensorLocked: () => sensors.isActive(),
+    onHeadingChange: (heading) => {
+      currentHeading = heading;
+      updateReadout(heading);
+    },
+    onTiltChange: (tx, ty) => {
+      syncSpiritLevelUI(tx, ty);
+    }
+  });
+
+  // Instantiate Horizontal Mechanical Vernier Dial (8 themes)
+  const vernierDial = new VernierDial({
+    trackEl: document.getElementById("vernierTrack")!,
+    hintEl: document.getElementById("vernierSubHint")!,
+    initialScenario: currentScenario,
+    onTick: () => audio.tick(false),
+    onChange: (scenario) => {
+      currentScenario = scenario;
+      updateReadout(currentHeading);
+    }
+  });
+
+  // Vertical Rice-Paper Slip Modal
+  function openPaperSlip(recordToHistory = true): void {
+    const r = computeReading(currentHeading, currentScenario, derivationMode);
+    activeSlipReading = r;
+    const scen = SCENARIO_MAP[r.scenario];
+    const numCn = toChineseNum(r.hex.num);
+
+    renderYaoStack(document.getElementById("dialogYao")!, r.sixLinesTopDown);
+    document.getElementById("dialogBearingPill")!.textContent =
+      `${r.deg}° · ${r.upper.dir} · ${r.upper.name}宫 · ${r.mtn.name}山`;
+    document.getElementById("dialogStructure")!.textContent =
+      `${r.upper.name}上${r.lower.name}下 · 五行${r.wuxing}`;
+    document.getElementById("dialogSeal")!.innerHTML = scen.seal.map((ch) => `<span>${ch}</span>`).join("");
+
+    document.getElementById("dialogHexTitle")!.textContent = `第${numCn}卦 · ${r.hex.name}`;
+    document.getElementById("dialogTrait")!.textContent = r.hex.trait;
+    document.getElementById("dialogClassic")!.textContent = r.hex.classic;
+    document.getElementById("dialogAdviceHeading")!.textContent = scen.titlePrefix;
+    document.getElementById("dialogAdviceBody")!.textContent = scen.lead(r.upper, r.lower, r.hex);
+    document.getElementById("dialogYi")!.textContent = r.hex.yi;
+    document.getElementById("dialogJi")!.textContent = r.hex.ji;
+    document.getElementById("dialogElementTip")!.textContent = r.upper.colorTip;
+    document.getElementById("dialogDerivation")!.textContent = r.derivationText;
+    document.getElementById("dialogTimeMark")!.textContent = `${r.shichen.name}定盘`;
+
+    if (recordToHistory) {
+      const timeStr = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+      history.unshift({
+        id: `${Date.now()}`,
+        time: timeStr,
+        deg: r.deg,
+        dir: `${r.upper.dir} · ${r.upper.name}宫 · ${r.mtn.name}山`,
+        scenario: r.scenario,
+        scenarioLabel: scen.label,
+        hexTitle: `第${numCn}卦 · ${r.hex.name}`,
+        trait: r.hex.trait,
+        headingVal: currentHeading
+      });
+      history = history.slice(0, 20);
+      saveHistory(history);
+      renderHistory();
+    }
+
+    audio.tick(true);
+    audio.paperUnfurl();
+    readingDialog.showModal();
+    verticalScrollBox.scrollLeft = 0;
+  }
+
+  function renderHistory(): void {
+    if (history.length === 0) {
+      historyBadge.hidden = true;
+      btnClearHistory.hidden = true;
+      historyList.innerHTML = `<p class="empty-hint">尚未取签，转动罗盘后点击「定盘取签」即可留存。</p>`;
+      return;
+    }
+
+    historyBadge.hidden = false;
+    historyBadge.textContent = String(history.length);
+    btnClearHistory.hidden = false;
+    historyList.innerHTML = "";
+
+    history.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "history-item-btn";
+      btn.innerHTML = `
+        <div>
+          <div class="history-item-title">${item.hexTitle} <span class="history-item-trait">· ${item.trait}</span></div>
+          <div class="history-item-meta">${item.deg}° · ${item.dir}</div>
+        </div>
+        <div class="history-item-right">
+          <span class="slip-peek-tag">${item.scenarioLabel}</span>
+          <div class="history-item-time">${item.time}</div>
+        </div>
+      `;
+      btn.addEventListener("click", () => {
+        historyDialog.close();
+        currentHeading = item.headingVal;
+        compass.setHeading(currentHeading);
+        vernierDial.selectScenario(item.scenario, false);
+        updateReadout(currentHeading);
+        openPaperSlip(false);
+      });
+      historyList.appendChild(btn);
+    });
+  }
+
+  // Wire controls
+  btnSensor.addEventListener("click", () => {
+    void sensors.toggle();
+  });
+
+  btnSound.addEventListener("click", () => {
+    audio.enabled = !audio.enabled;
+    btnSound.setAttribute("aria-pressed", String(audio.enabled));
+    iconSoundOn.hidden = !audio.enabled;
+    iconSoundOff.hidden = audio.enabled;
+    if (audio.enabled) audio.tick(false);
+  });
+
+  document.getElementById("btnLockReading")!.addEventListener("click", () => openPaperSlip(true));
+  document.getElementById("btnPreviewCard")!.addEventListener("click", () => openPaperSlip(true));
+  document.getElementById("btnSavePoster")!.addEventListener("click", () => {
+    if (!activeSlipReading) return;
+    audio.tick(false);
+    void exportPaperSlipPoster(activeSlipReading);
+  });
+
+  btnHistory.addEventListener("click", () => {
+    audio.tick(false);
+    historyDialog.showModal();
+  });
+
+  btnClearHistory.addEventListener("click", () => {
+    history = [];
+    saveHistory(history);
+    renderHistory();
+  });
+
+  document.getElementById("btnSettings")!.addEventListener("click", () => {
+    audio.tick(false);
+    settingsDialog.showModal();
+  });
+
+  document.getElementById("btnSpiritLevel")!.addEventListener("click", () => {
+    audio.tick(false);
+    settingsDialog.showModal();
+  });
+
+  // Settings modal interactions
+  const modeTimeBtn = document.getElementById("modeTimeBtn")!;
+  const modeSitBtn = document.getElementById("modeSitBtn")!;
+  const formulaNote = document.getElementById("formulaNote")!;
+
+  function setMode(mode: DerivationMode): void {
+    derivationMode = mode;
+    modeTimeBtn.classList.toggle("is-selected", mode === "time");
+    modeSitBtn.classList.toggle("is-selected", mode === "sit");
+    formulaNote.textContent =
+      mode === "time"
+        ? "上卦取所指方位（向卦），下卦合当前时辰与所选事类起数，动态映射六十四卦。"
+        : "上卦取所指方位（向卦），下卦取正后方背靠方位（坐卦），呈现经典八对坐向成卦。";
+    audio.tick(false);
+    updateReadout(currentHeading);
+  }
+
+  modeTimeBtn.addEventListener("click", () => setMode("time"));
+  modeSitBtn.addEventListener("click", () => setMode("sit"));
+
+  document.querySelectorAll<HTMLButtonElement>("#quickDirections button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const deg = Number(btn.dataset.deg || "0");
+      currentHeading = deg;
+      compass.setHeading(deg);
+      updateReadout(deg);
+      audio.tick(false);
+    });
+  });
+
+  const applyManualTilt = (): void => {
+    const tx = Number(tiltXSlider.value);
+    const ty = Number(tiltYSlider.value);
+    compass.setTilt(tx, ty);
+    syncSpiritLevelUI(tx, ty);
+  };
+  tiltXSlider.addEventListener("input", applyManualTilt);
+  tiltYSlider.addEventListener("input", applyManualTilt);
+  document.getElementById("btnResetTilt")!.addEventListener("click", () => {
+    tiltXSlider.value = "0";
+    tiltYSlider.value = "0";
+    applyManualTilt();
+    audio.tick(false);
+  });
+
+  // Initial sync
+  renderHistory();
+  updateReadout(currentHeading);
+  syncSpiritLevelUI(0, 0);
+}
+
+bootstrap();

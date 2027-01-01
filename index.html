@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f7f5f0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="description" content="现代东方留白美学的老黄铜 3D 机械周易八卦罗盘，支持手机实时磁北感应、水平仪联动倾斜与竖排宣纸签解卦。" />
+  <title>周易 · 机械八卦罗盘</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%23b58d45' stroke='%234a3414' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23e5ca84' stroke='%234a3414' stroke-width='1.5'/%3E%3Cpolygon points='32,16 35,32 32,29 29,32' fill='%23b53226'/%3E%3Cpolygon points='32,48 35,32 32,35 29,32' fill='%23583f18'/%3E%3C/svg%3E" />
+  <!-- Load Noto Serif SC for all non-compass UI & vertical paper slip typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- MAIN GALLERY-WHITE INSTRUMENT VIEWPORT -->
+    <main class="instrument-stage">
+      <!-- TOP BAR -->
+      <header class="top-bar">
+        <!-- Left: Live Spirit Level (click to calibrate / tare on mobile) -->
+        <button
+          id="btnSpiritLevel"
+          type="button"
+          class="spirit-cluster"
+          title="水平仪（实景感应时联动罗盘 3D 微微倾斜；点击可查看倾角）"
+          aria-label="水平仪倾角指示"
+        >
+          <span class="spirit-vial" aria-hidden="true">
+            <span class="spirit-ring-mark"></span>
+            <span id="spiritDot" class="spirit-dot"></span>
+          </span>
+          <span class="spirit-meta">
+            <span id="levelStatus" class="spirit-status">盘面水平</span>
+            <span id="tiltReadout" class="spirit-angles">0° · 0°</span>
+          </span>
+        </button>
+
+        <!-- Right: Sensor, Sound, History, Settings -->
+        <div class="top-actions">
+          <button
+            id="btnSensor"
+            type="button"
+            class="pill-icon-btn"
+            aria-pressed="false"
+          >
+            <span id="sensorDot" class="status-dot" aria-hidden="true"></span>
+            <span id="sensorLabel">实景感应</span>
+          </button>
+
+          <button
+            id="btnSound"
+            type="button"
+            class="circle-icon-btn"
+            aria-pressed="true"
+            title="开关机械棘轮音效"
+            aria-label="开关机械棘轮音效"
+          >
+            <svg id="iconSoundOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <svg id="iconSoundOff" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" hidden>
+              <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+
+          <button
+            id="btnHistory"
+            type="button"
+            class="circle-icon-btn has-badge"
+            title="签簿记录"
+            aria-label="签簿记录"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span id="historyBadge" class="badge-count" hidden>0</span>
+          </button>
+
+          <button
+            id="btnSettings"
+            type="button"
+            class="circle-icon-btn"
+            title="起卦方式与模拟调试"
+            aria-label="起卦方式与模拟调试"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line>
+              <line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="1" y1="14" x2="7" y2="14"></line>
+              <line x1="9" y1="8" x2="15" y2="8"></line>
+              <line x1="17" y1="16" x2="23" y2="16"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- MAGNETIC INTERFERENCE / CALIBRATION BANNER (shown only if needed) -->
+      <div id="sensorNotice" class="sensor-notice" role="status" aria-live="polite" hidden></div>
+
+      <!-- EDITORIAL HEADING TELEMETRY (Noto Serif SC) -->
+      <section class="bearing-header" aria-label="当前方位读数">
+        <div id="readoutDeg" class="bearing-deg">180°</div>
+        <div class="bearing-sub">
+          <span id="readoutDir" class="bearing-strong">正南</span>
+          <span class="dot-sep" aria-hidden="true">·</span>
+          <span id="readoutGua">离宫</span>
+          <span class="dot-sep" aria-hidden="true">·</span>
+          <span id="readoutMtn">午山</span>
+        </div>
+        <div id="sitFaceText" class="bearing-sitface">坐坎向离 · 坐子向午</div>
+      </section>
+
+      <!-- CENTERPIECE: SUBTLE 3D ANTIQUE BRASS MECHANICAL BAGUA COMPASS -->
+      <section class="compass-section" aria-label="老黄铜机械八卦罗盘">
+        <div
+          id="dialStage"
+          class="compass-3d-viewport"
+          role="slider"
+          tabindex="0"
+          aria-label="周易八卦罗盘方位旋钮，可拖动或使用左右方向键调节角度"
+          aria-valuemin="0"
+          aria-valuemax="359"
+          aria-valuenow="180"
+        >
+          <div id="compass3dBody" class="compass-3d-body">
+            <!-- Soft studio ambient shadow shifting with spirit-level tilt -->
+            <div class="compass-studio-shadow" aria-hidden="true"></div>
+            <!-- Physical machined 3D brass thickness rim shifting opposite to tilt -->
+            <div class="compass-brass-extrusion" aria-hidden="true"></div>
+            <!-- SVG Antique Brass Mechanical Compass -->
+            <svg id="compassSvg" viewBox="0 0 420 420" class="compass-svg" aria-hidden="true"></svg>
+            <!-- Dynamic brushed-brass metallic specular sheen -->
+            <div id="dialSpecular" class="dial-specular" aria-hidden="true"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOTTOM CONTROLS: HORIZONTAL VERNIER DIAL + DRAW SLIP CTA -->
+      <footer class="bottom-deck">
+        <!-- Horizontal Mechanical Vernier Dial (8 Curated Themes) -->
+        <section class="vernier-dial-wrap" aria-label="所问事类横向刻度拨盘">
+          <div class="vernier-pointer" aria-hidden="true">
+            <span class="vernier-pointer-tri"></span>
+            <span class="vernier-pointer-line"></span>
+          </div>
+          <div
+            id="vernierTrack"
+            class="vernier-track"
+            focusgroup="toolbar wrap"
+            tabindex="0"
+            role="region"
+            aria-label="左右滑动或拖拽切换问象主题"
+          ></div>
+          <p id="vernierSubHint" class="vernier-hint">静心定向 · 综合易理启示</p>
+        </section>
+
+        <!-- Primary Action: Draw Vertical Paper Slip -->
+        <div class="cta-row">
+          <button
+            id="btnLockReading"
+            type="button"
+            class="draw-slip-btn"
+            aria-label="定盘取签，锁定当前方位并展开竖排纸签"
+          >
+            <span class="cinnabar-dot" aria-hidden="true"></span>
+            <span>定盘取签</span>
+          </button>
+        </div>
+
+        <!-- Subtle Folded Slip Preview Strip -->
+        <button
+          id="btnPreviewCard"
+          type="button"
+          class="slip-peek-card"
+          aria-label="展开当前卦象竖排纸签"
+        >
+          <span class="slip-peek-left">
+            <span id="previewYao" class="yao-mini-stack" aria-hidden="true"></span>
+            <span class="slip-peek-text">
+              <span class="slip-peek-title-row">
+                <span id="previewTitle" class="slip-peek-title">第十四卦 · 火天大有</span>
+                <span id="previewTag" class="slip-peek-tag">问象</span>
+              </span>
+              <span id="previewSub" class="slip-peek-sub">离上乾下 · 五行火克金 · 顺天依时</span>
+            </span>
+          </span>
+          <span class="slip-peek-arrow">展签 ›</span>
+        </button>
+
+        <p class="footer-note">拖拽罗盘或拨动刻度 · 东方易学美学启发参考</p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- MODAL 1: VERTICAL RICE-PAPER SLIP (竖排宣纸签) -->
+  <dialog id="readingDialog" class="paper-slip-dialog" closedby="any" aria-labelledby="dialogHexTitle">
+    <div class="paper-slip-sheet">
+      <div class="slip-notch" aria-hidden="true"></div>
+
+      <!-- Slip Header -->
+      <div class="slip-header">
+        <div class="slip-header-left">
+          <div id="dialogYao" class="yao-slip-stack" aria-hidden="true"></div>
+          <div>
+            <div id="dialogBearingPill" class="slip-bearing">180° · 正南 · 离宫 · 午山</div>
+            <div id="dialogStructure" class="slip-structure">离上乾下 · 五行火克金</div>
+          </div>
+        </div>
+        <div id="dialogSeal" class="cinnabar-seal" aria-hidden="true"></div>
+      </div>
+
+      <!-- Authentic Vertical Right-to-Left Chinese Text Columns -->
+      <div id="verticalScrollBox" class="vertical-reading-scroll" tabindex="0" aria-label="竖排解卦纸签正文，可左右滑动阅读">
+        <div class="v-col v-col-title">
+          <h1 id="dialogHexTitle" class="v-hex-title">第十四卦 · 火天大有</h1>
+          <span id="dialogTrait" class="v-hex-trait">顺天依时</span>
+        </div>
+
+        <div class="v-col v-col-divider">
+          <div class="v-section-label">周易象传</div>
+          <p id="dialogClassic" class="v-classic-text"></p>
+        </div>
+
+        <div class="v-col v-col-divider">
+          <div id="dialogAdviceHeading" class="v-section-label">静心问象</div>
+          <p id="dialogAdviceBody" class="v-body-text"></p>
+        </div>
+
+        <div class="v-col v-col-divider v-col-tag">
+          <span class="cinnabar-badge-v">宜</span>
+          <p id="dialogYi" class="v-body-text"></p>
+        </div>
+
+        <div class="v-col v-col-divider v-col-tag">
+          <span class="ink-badge-v">忌</span>
+          <p id="dialogJi" class="v-muted-text"></p>
+        </div>
+
+        <div class="v-col v-col-tail">
+          <div>
+            <div class="v-section-label">五行呼应</div>
+            <p id="dialogElementTip" class="v-sub-text"></p>
+          </div>
+          <p id="dialogDerivation" class="v-derivation-text"></p>
+        </div>
+      </div>
+
+      <!-- Slip Footer -->
+      <div class="slip-footer">
+        <span id="dialogTimeMark">子时定盘</span>
+        <span>右起竖读</span>
+      </div>
+    </div>
+
+    <!-- Action Buttons Below Slip -->
+    <div class="slip-actions">
+      <form method="dialog">
+        <button type="submit" value="close" autofocus class="slip-close-btn">收签复转</button>
+      </form>
+      <button id="btnSavePoster" type="button" class="slip-save-btn" aria-label="保存竖排纸签为高清图片">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>存签</span>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- MODAL 2: READING HISTORY LOG (签簿) -->
+  <dialog id="historyDialog" class="paper-slip-dialog" closedby="any" aria-labelledby="historyTitle">
+    <div class="paper-slip-sheet sheet-padded">
+      <div class="sheet-top-row">
+        <h1 id="historyTitle" class="sheet-title">签簿记录</h1>
+        <div class="sheet-top-actions">
+          <button id="btnClearHistory" type="button" class="text-link-btn" hidden>清空</button>
+          <form method="dialog">
+            <button type="submit" value="close" autofocus class="circle-icon-btn" aria-label="关闭签簿">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </form>
+        </div>
+      </div>
+      <div id="historyList" class="history-list">
+        <p class="empty-hint">尚未取签，转动罗盘后点击「定盘取签」即可留存。</p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 3: SETTINGS & TILT / AZIMUTH SIMULATOR -->
+  <dialog id="settingsDialog" class="paper-slip-dialog" closedby="any" aria-labelledby="settingsTitle">
+    <div class="paper-slip-sheet sheet-padded">
+      <div class="sheet-top-row">
+        <h1 id="settingsTitle" class="sheet-title">罗盘仪制与调试</h1>
+        <form method="dialog">
+          <button type="submit" value="close" autofocus class="circle-icon-btn" aria-label="关闭设置">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </form>
+      </div>
+
+      <div class="settings-body">
+        <!-- Derivation Mode -->
+        <div class="setting-block">
+          <div class="setting-label-row">
+            <span>起卦合成方式</span>
+            <span id="shichenBadge" class="setting-sub">当前时辰</span>
+          </div>
+          <div class="mode-grid">
+            <button id="modeTimeBtn" type="button" class="mode-btn is-selected">时空合卦（方位＋时辰）</button>
+            <button id="modeSitBtn" type="button" class="mode-btn">坐向成卦（向卦＋坐卦）</button>
+          </div>
+          <p id="formulaNote" class="setting-desc">上卦取所指方位（向卦），下卦合当前时辰与所选事类起数，动态映射六十四卦。</p>
+        </div>
+
+        <!-- Quick Directions -->
+        <div class="setting-block">
+          <div class="setting-label-row">
+            <span>八方快捷校准</span>
+            <span id="sliderMtnLabel" class="setting-sub">午山</span>
+          </div>
+          <div id="quickDirections" class="dir-grid">
+            <button type="button" data-deg="0" class="dir-chip">北 · 坎</button>
+            <button type="button" data-deg="45" class="dir-chip">东北 · 艮</button>
+            <button type="button" data-deg="90" class="dir-chip">东 · 震</button>
+            <button type="button" data-deg="135" class="dir-chip">东南 · 巽</button>
+            <button type="button" data-deg="180" class="dir-chip">南 · 离</button>
+            <button type="button" data-deg="225" class="dir-chip">西南 · 坤</button>
+            <button type="button" data-deg="270" class="dir-chip">西 · 兑</button>
+            <button type="button" data-deg="315" class="dir-chip">西北 · 乾</button>
+          </div>
+        </div>
+
+        <!-- Spirit-Level Coupled 3D Tilt Simulation (for desktop testing) -->
+        <div class="setting-block">
+          <div class="setting-label-row">
+            <span>模拟水平仪倾角（联动罗盘 3D 倾斜）</span>
+            <button id="btnResetTilt" type="button" class="text-link-btn">归平</button>
+          </div>
+          <label class="slider-row">
+            <span>左右倾斜（Roll）<em id="tiltXVal">0°</em></span>
+            <input id="tiltXSlider" type="range" min="-25" max="25" value="0" />
+          </label>
+          <label class="slider-row">
+            <span>前后倾斜（Pitch）<em id="tiltYVal">0°</em></span>
+            <input id="tiltYSlider" type="range" min="-25" max="25" value="0" />
+          </label>
+        </div>
+
+        <p class="setting-foot">
+          真机在 HTTPS 下点击「实景感应」后，手机陀螺仪会同时驱动顶部水平仪气泡与中央黄铜罗盘的微微 3D 倾斜与光影。
+        </p>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

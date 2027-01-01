@@ -1,0 +1,16 @@
+{
+  "name": "zhouyi-compass",
+  "version": "1.0.0",
+  "private": true,
+  "description": "周易八卦罗盘 — 现代东方留白 × 老黄铜 3D 机械罗盘 × 竖排纸签 Web 应用",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0"
+  }
+}
