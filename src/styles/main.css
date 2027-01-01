@@ -67,7 +67,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(8px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
 }
 
 .instrument-stage {
@@ -79,7 +79,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: clamp(2px, 0.8dvh, 8px);
+  gap: clamp(6px, 1.4dvh, 14px);
   overflow: hidden;
 }
 
@@ -358,12 +358,12 @@ button {
 /* ---------------- EDITORIAL BEARING READOUT (Noto Serif SC) ---------------- */
 .bearing-header {
   text-align: center;
-  padding: clamp(2px, 0.9dvh, 8px) 0 0;
+  padding: clamp(8px, 2dvh, 20px) 0 clamp(2px, 0.8dvh, 8px);
   flex-shrink: 0;
 }
 
 .bearing-deg {
-  font-size: clamp(28px, 4.6dvh, 40px);
+  font-size: clamp(32px, 5.2dvh, 44px);
   font-weight: 400;
   line-height: 1;
   letter-spacing: -0.01em;
@@ -372,11 +372,11 @@ button {
 }
 
 .bearing-sub {
-  margin-top: clamp(4px, 0.8dvh, 8px);
+  margin-top: clamp(6px, 1.1dvh, 10px);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: clamp(12px, 1.7dvh, 13.5px);
+  font-size: clamp(13px, 1.8dvh, 14px);
   letter-spacing: 0.2em;
   color: var(--ink-secondary);
 }
@@ -391,10 +391,10 @@ button {
 }
 
 .bearing-sitface {
-  margin-top: 3px;
-  font-size: 11px;
+  margin-top: 5px;
+  font-size: 11.5px;
   color: var(--ink-muted);
-  letter-spacing: 0.15em;
+  letter-spacing: 0.16em;
 }
 
 /* ---------------- 3D ANTIQUE BRASS COMPASS STAGE (Flex-Adaptive) ---------------- */
@@ -405,15 +405,15 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(2px, 0.8dvh, 8px) 0;
+  padding: clamp(6px, 1.5dvh, 16px) 0;
 }
 
 .compass-3d-viewport {
   position: relative;
   height: 100%;
-  max-height: min(334px, 44dvh, 84vw);
+  max-height: min(352px, 47dvh, 86vw);
   width: auto;
-  max-width: min(334px, 84vw);
+  max-width: min(352px, 86vw);
   aspect-ratio: 1 / 1;
   perspective: 960px;
   touch-action: none;
@@ -501,7 +501,8 @@ button {
 .bottom-deck {
   display: flex;
   flex-direction: column;
-  gap: clamp(7px, 1.35dvh, 13px);
+  gap: clamp(14px, 2.4dvh, 24px);
+  padding-bottom: clamp(2px, 1dvh, 10px);
   flex-shrink: 0;
 }
 

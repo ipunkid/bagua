@@ -134,11 +134,6 @@ function bootstrap(): void {
   const levelStatus = document.getElementById("levelStatus")!;
   const tiltReadout = document.getElementById("tiltReadout")!;
 
-  const previewYao = document.getElementById("previewYao")!;
-  const previewTitle = document.getElementById("previewTitle")!;
-  const previewTag = document.getElementById("previewTag")!;
-  const previewSub = document.getElementById("previewSub")!;
-
   const dialStage = document.getElementById("dialStage")!;
   const compass3dBody = document.getElementById("compass3dBody")!;
   const compassSvg = document.getElementById("compassSvg") as unknown as SVGSVGElement;
@@ -223,12 +218,6 @@ function bootstrap(): void {
     readoutGua.textContent = `${r.upper.name}宫`;
     readoutMtn.textContent = `${r.mtn.name}山`;
     sitFaceText.textContent = `坐${r.oppGua.name}向${r.upper.name} · 坐${r.oppMtn.name}向${r.mtn.name}`;
-
-    const numCn = toChineseNum(r.hex.num);
-    previewTitle.textContent = `第${numCn}卦 · ${r.hex.name}`;
-    previewTag.textContent = SCENARIO_MAP[r.scenario].label;
-    previewSub.textContent = `${r.upper.name}上${r.lower.name}下 · 五行${r.wuxing} · ${r.hex.trait}`;
-    renderYaoStack(previewYao, r.sixLinesTopDown);
 
     dialStage.setAttribute("aria-valuenow", String(r.deg));
     const low = normalizeDeg(r.mtn.deg - 7.5);
@@ -489,10 +478,6 @@ function bootstrap(): void {
   });
 
   document.getElementById("btnLockReading")!.addEventListener("click", () => {
-    audio.unlock();
-    openPaperSlip(true);
-  });
-  document.getElementById("btnPreviewCard")!.addEventListener("click", () => {
     audio.unlock();
     openPaperSlip(true);
   });
