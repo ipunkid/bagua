@@ -170,6 +170,24 @@
         </div>
       </section>
 
+      <!-- DIVINATION RITUAL OVERLAY (定盘落锁 · 自下而上起六爻) -->
+      <div
+        id="divinationOverlay"
+        class="divination-overlay"
+        role="status"
+        aria-live="polite"
+        aria-label="正在定盘起卦，轻触可跳过"
+        hidden
+      >
+        <div class="ritual-medallion">
+          <div class="ritual-ring" aria-hidden="true"></div>
+          <div id="ritualSubLabel" class="ritual-sub-label">午时 · 离宫午山</div>
+          <div id="ritualYaoStack" class="ritual-yao-stack" aria-hidden="true"></div>
+          <div id="ritualTitle" class="ritual-title">定盘起卦</div>
+        </div>
+        <span class="ritual-skip-hint">轻触跳过</span>
+      </div>
+
       <!-- BOTTOM CONTROLS: HORIZONTAL VERNIER DIAL + DRAW SLIP CTA -->
       <footer class="bottom-deck">
         <!-- Horizontal Mechanical Vernier Dial (8 Curated Themes) -->

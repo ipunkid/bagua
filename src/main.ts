@@ -259,9 +259,16 @@ function bootstrap(): void {
     tiltYSlider.value = String(Math.round(Math.max(-25, Math.min(25, cy))));
   }
 
-  const isReadingModalOpen = (): boolean => readingDialog.open || historyDialog.open;
+  let isDivinating = false;
+  const isReadingModalOpen = (): boolean => readingDialog.open || historyDialog.open || isDivinating;
   let resonanceGuideEnabled = loadResonancePref();
   let resonanceLockLatched = false;
+
+  const instrumentStage = document.querySelector<HTMLElement>(".instrument-stage")!;
+  const divinationOverlay = document.getElementById("divinationOverlay")!;
+  const ritualSubLabel = document.getElementById("ritualSubLabel")!;
+  const ritualYaoStack = document.getElementById("ritualYaoStack")!;
+  const ritualTitle = document.getElementById("ritualTitle")!;
 
   const btnResonanceGuide = document.getElementById("btnResonanceGuide")!;
   const resonanceTargetLabel = document.getElementById("resonanceTargetLabel")!;
@@ -408,8 +415,12 @@ function bootstrap(): void {
   });
 
   // Vertical Rice-Paper Slip Modal
-  function openPaperSlip(recordToHistory = true): void {
-    const r = computeReading(currentHeading, currentScenario, derivationMode);
+  function openPaperSlip(
+    recordToHistory = true,
+    precomputed?: ReadingResult,
+    playLatchSound = true
+  ): void {
+    const r = precomputed ?? computeReading(currentHeading, currentScenario, derivationMode);
     activeSlipReading = r;
     const scen = SCENARIO_MAP[r.scenario];
     const numCn = toChineseNum(r.hex.num);
@@ -452,10 +463,102 @@ function bootstrap(): void {
       renderHistory();
     }
 
-    audio.tick(true);
+    if (playLatchSound) {
+      audio.tick(true);
+    }
     audio.paperUnfurl();
     readingDialog.showModal();
     verticalScrollBox.scrollLeft = 0;
+  }
+
+  // Scheme A Ritual: Lock dial -> draw 6 yao lines bottom-to-top (初爻→上爻) -> reveal hexagram -> unfurl paper slip
+  let ritualTimers: ReturnType<typeof setTimeout>[] = [];
+  let ritualPendingReading: ReadingResult | null = null;
+
+  function finishDivinationRitual(): void {
+    ritualTimers.forEach((t) => clearTimeout(t));
+    ritualTimers = [];
+    const locked = ritualPendingReading;
+    ritualPendingReading = null;
+    divinationOverlay.hidden = true;
+    divinationOverlay.classList.remove("is-leaving");
+    instrumentStage.classList.remove("is-divining");
+    isDivinating = false;
+    if (locked) {
+      openPaperSlip(true, locked, false);
+    }
+  }
+
+  divinationOverlay.addEventListener("click", () => {
+    if (!isDivinating) return;
+    finishDivinationRitual();
+  });
+
+  function runDivinationRitual(): void {
+    if (isDivinating) return;
+    const locked = computeReading(currentHeading, currentScenario, derivationMode);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      openPaperSlip(true, locked, true);
+      return;
+    }
+
+    isDivinating = true;
+    ritualPendingReading = locked;
+    audio.lockClick();
+
+    const numCn = toChineseNum(locked.hex.num);
+    ritualSubLabel.textContent = `${locked.shichen.name} · ${locked.upper.name}宫${locked.mtn.name}山`;
+    ritualTitle.textContent = "定盘起卦";
+    ritualTitle.classList.remove("is-formed");
+
+    ritualYaoStack.innerHTML = "";
+    const rows: HTMLElement[] = locked.sixLinesTopDown.map((isYang) => {
+      const row = document.createElement("div");
+      row.className = "ritual-yao-row";
+      row.innerHTML = isYang
+        ? `<span class="ritual-yao-bar"></span>`
+        : `<span class="ritual-yao-bar"></span><span class="ritual-yao-bar"></span>`;
+      ritualYaoStack.appendChild(row);
+      return row;
+    });
+
+    instrumentStage.classList.add("is-divining");
+    divinationOverlay.classList.remove("is-leaving");
+    divinationOverlay.hidden = false;
+
+    // Draw 6 yao lines bottom-to-top (index 5 = 初爻 ... index 0 = 上爻)
+    for (let step = 0; step < 6; step++) {
+      const rowIdx = 5 - step;
+      const isYang = locked.sixLinesTopDown[rowIdx] === 1;
+      const timer = setTimeout(() => {
+        rows[rowIdx]?.classList.add("is-drawn");
+        audio.yaoStroke(step, isYang);
+      }, 280 + step * 130);
+      ritualTimers.push(timer);
+    }
+
+    // Complete hexagram announcement
+    ritualTimers.push(
+      setTimeout(() => {
+        rows.forEach((row) => row.classList.add("is-complete"));
+        ritualTitle.textContent = `第${numCn}卦 · ${locked.hex.name}`;
+        ritualTitle.classList.add("is-formed");
+        audio.divinationComplete();
+      }, 1110)
+    );
+
+    // Smooth fade out into top-to-bottom paper scroll unroll
+    ritualTimers.push(
+      setTimeout(() => {
+        divinationOverlay.classList.add("is-leaving");
+      }, 1460)
+    );
+
+    ritualTimers.push(
+      setTimeout(() => {
+        finishDivinationRitual();
+      }, 1660)
+    );
   }
 
   function renderHistory(): void {
@@ -605,7 +708,7 @@ function bootstrap(): void {
 
   document.getElementById("btnLockReading")!.addEventListener("click", () => {
     audio.unlock();
-    openPaperSlip(true);
+    runDivinationRitual();
   });
   document.getElementById("btnSavePoster")!.addEventListener("click", () => {
     if (!activeSlipReading) return;

@@ -404,4 +404,29 @@ export class MechanicalAudio {
       delaySec: 0.08
     });
   }
+
+  /**
+   * Delicate ascending pentatonic tone + soft mechanical tap as each of the 6 yao lines
+   * is drawn bottom-to-top (初爻 → 上爻) during the divination ritual.
+   */
+  public yaoStroke(stepIdx: number, isYang: boolean): void {
+    const scale = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+    const freq = scale[Math.max(0, Math.min(scale.length - 1, stepIdx))];
+    this.playSample("soft", {
+      gain: isYang ? 0.16 : 0.12,
+      rate: isYang ? 0.96 : 0.86,
+      lowpassHz: 2400
+    });
+    this.playBrassResonanceTone(freq, isYang ? 0.032 : 0.024, 0.34);
+    this.vibrate(5);
+  }
+
+  /**
+   * Serene harmonic resolution when all 6 yao lines form the complete hexagram.
+   */
+  public divinationComplete(): void {
+    this.playBrassResonanceTone(392.0, 0.028, 0.68);
+    this.playBrassResonanceTone(587.33, 0.036, 0.78);
+    this.vibrate(12);
+  }
 }
