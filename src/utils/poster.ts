@@ -125,7 +125,7 @@ function drawBadge(
  * using Noto Serif SC typography with two-pass horizontal auto-centering.
  */
 export async function exportPaperSlipPoster(reading: ReadingResult): Promise<void> {
-  if (document.fonts && document.fonts.ready) {
+  if (document.fonts && document.fonts.status !== "loaded" && document.fonts.ready) {
     await document.fonts.ready;
   }
 
@@ -442,9 +442,77 @@ export async function exportPaperSlipPoster(reading: ReadingResult): Promise<voi
   ctx.textAlign = "right";
   ctx.fillText("周易 · 机械八卦罗盘", cardX + cardW - 48, footerY);
 
-  // Trigger download
+  const fileName = `周易签文_${reading.hex.name}_${reading.mtn.name}山.png`;
+  const dataUrl = canvas.toDataURL("image/png");
+
+  // Synchronously convert dataURL -> PNG File so navigator.share stays inside iOS user gesture
+  const byteString = atob(dataUrl.split(",")[1]);
+  const bytes = new Uint8Array(byteString.length);
+  for (let i = 0; i < byteString.length; i++) {
+    bytes[i] = byteString.charCodeAt(i);
+  }
+  const imageFile = new File([bytes], fileName, { type: "image/png" });
+
+  const isTouchMobile =
+    (window.matchMedia?.("(pointer: coarse)").matches ?? false) ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  // 1. Primary path (iOS Safari / PWA / Android): native Share Sheet -> "存储图像 / Save Image" directly to Photos
+  if (typeof navigator.share === "function") {
+    const canShareFiles =
+      typeof navigator.canShare === "function" ? navigator.canShare({ files: [imageFile] }) : isTouchMobile;
+    if (canShareFiles) {
+      try {
+        await navigator.share({
+          files: [imageFile],
+          title: `周易签文 · ${reading.hex.name}`
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        // Fall through to mobile long-press image preview or desktop download
+      }
+    }
+  }
+
+  // 2. Mobile fallback (e.g., in-app WebView without Web Share): native <img> preview for long-press "存储到照片"
+  if (isTouchMobile) {
+    showMobileImageSavePreview(dataUrl, `周易签文 · ${reading.hex.name}`);
+    return;
+  }
+
+  // 3. Desktop fallback: direct PNG download
   const link = document.createElement("a");
-  link.download = `周易签文_${reading.hex.name}_${reading.mtn.name}山.png`;
-  link.href = canvas.toDataURL("image/png");
+  link.download = fileName;
+  link.href = dataUrl;
   link.click();
+}
+
+function showMobileImageSavePreview(dataUrl: string, altText: string): void {
+  let dlg = document.getElementById("posterPreviewDialog") as HTMLDialogElement | null;
+  if (!dlg) {
+    dlg = document.createElement("dialog");
+    dlg.id = "posterPreviewDialog";
+    dlg.className = "poster-preview-dialog";
+    dlg.innerHTML = `
+      <div class="poster-preview-inner">
+        <p class="poster-preview-tip">长按下方签图，选择「存储到照片」即可保存至相册</p>
+        <img class="poster-preview-img" alt="" />
+        <button type="button" class="slip-close-btn poster-preview-close">关闭预览</button>
+      </div>
+    `;
+    dlg.querySelector(".poster-preview-close")!.addEventListener("click", () => dlg?.close());
+    dlg.addEventListener("click", (e) => {
+      if (e.target === dlg) dlg?.close();
+    });
+    document.body.appendChild(dlg);
+  }
+  const img = dlg.querySelector<HTMLImageElement>(".poster-preview-img")!;
+  img.src = dataUrl;
+  img.alt = altText;
+  if (!dlg.open) {
+    dlg.showModal();
+  }
 }
