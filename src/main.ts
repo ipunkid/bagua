@@ -436,13 +436,14 @@ function bootstrap(): void {
     document.getElementById("dialogHexTitle")!.textContent = `第${numCn}卦 · ${r.hex.name}`;
     document.getElementById("dialogTrait")!.textContent = r.hex.trait;
     document.getElementById("dialogClassic")!.textContent = r.hex.classic;
-    document.getElementById("dialogClassicModern")!.textContent = `白话：${r.hex.modern}`;
+    document.getElementById("dialogClassicModern")!.textContent = r.hex.modern;
     document.getElementById("dialogAdviceHeading")!.textContent = scen.titlePrefix;
     document.getElementById("dialogAdviceBody")!.textContent = scen.lead(r.upper, r.lower, r.hex);
-    document.getElementById("dialogYi")!.textContent = r.hex.yi;
-    document.getElementById("dialogJi")!.textContent = r.hex.ji;
+    document.getElementById("dialogYi")!.textContent = r.hex.yi.replace(/、/g, " · ");
+    document.getElementById("dialogJi")!.textContent = r.hex.ji.replace(/、/g, " · ");
     document.getElementById("dialogElementTip")!.textContent = r.upper.colorTip;
-    document.getElementById("dialogDerivation")!.textContent = r.derivationText;
+    document.getElementById("dialogDerivation")!.textContent =
+      `${derivationMode === "sit" ? "坐向成卦" : "时空合卦"} · 右起竖读`;
     document.getElementById("dialogTimeMark")!.textContent = `${r.shichen.name}定盘`;
 
     if (recordToHistory) {

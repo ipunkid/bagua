@@ -248,45 +248,41 @@
 
       <!-- Authentic Vertical Right-to-Left Chinese Text Columns -->
       <div id="verticalScrollBox" class="vertical-reading-scroll" tabindex="0" aria-label="竖排解卦纸签正文，可左右滑动阅读">
+        <!-- 1. 卦题定性 -->
         <div class="v-col v-col-title">
           <h1 id="dialogHexTitle" class="v-hex-title">第十四卦 · 火天大有</h1>
           <span id="dialogTrait" class="v-hex-trait">顺天依时</span>
         </div>
 
-        <div class="v-col v-col-divider">
-          <div class="v-section-label">周易象传</div>
-          <p id="dialogClassic" class="v-classic-text"></p>
-          <p id="dialogClassicModern" class="v-classic-modern"></p>
+        <!-- 2. 象传原文 + 松烟青白话旁注 -->
+        <div class="v-col v-col-divider v-col-classic">
+          <p class="v-classic-text"><span class="brass-badge-v" aria-hidden="true">象</span><span id="dialogClassic"></span></p>
+          <p class="v-classic-modern"><span class="celadon-badge-v" aria-hidden="true">释</span><span id="dialogClassicModern"></span></p>
         </div>
 
-        <div class="v-col v-col-divider">
+        <!-- 3. 事类解卦 -->
+        <div class="v-col v-col-divider v-col-advice">
           <div id="dialogAdviceHeading" class="v-section-label">静心问象</div>
           <p id="dialogAdviceBody" class="v-body-text"></p>
         </div>
 
-        <div class="v-col v-col-divider v-col-tag">
-          <span class="cinnabar-badge-v">宜</span>
-          <p id="dialogYi" class="v-body-text"></p>
+        <!-- 4. 宜 / 忌 行动清单（圆章与首列文字严格同轴居中） -->
+        <div class="v-col v-col-actions">
+          <p class="v-body-text v-action-line"><span class="cinnabar-badge-v">宜</span><span id="dialogYi"></span></p>
+          <p class="v-muted-text v-action-line"><span class="ink-badge-v">忌</span><span id="dialogJi"></span></p>
         </div>
+      </div>
 
-        <div class="v-col v-col-divider v-col-tag">
-          <span class="ink-badge-v">忌</span>
-          <p id="dialogJi" class="v-muted-text"></p>
-        </div>
-
-        <div class="v-col v-col-tail">
-          <div>
-            <div class="v-section-label">五行呼应</div>
-            <p id="dialogElementTip" class="v-sub-text"></p>
-          </div>
-          <p id="dialogDerivation" class="v-derivation-text"></p>
-        </div>
+      <!-- Bottom Five-Element Note (horizontal for clean scannability) -->
+      <div class="slip-element-bar">
+        <span class="slip-element-label">五行呼应</span>
+        <span id="dialogElementTip" class="slip-element-value"></span>
       </div>
 
       <!-- Slip Footer -->
       <div class="slip-footer">
         <span id="dialogTimeMark">子时定盘</span>
-        <span>右起竖读</span>
+        <span id="dialogDerivation" class="slip-derivation-short">时空合卦 · 右起竖读</span>
       </div>
     </div>
 
