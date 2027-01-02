@@ -1105,8 +1105,8 @@ dialog.paper-slip-dialog::backdrop {
 
 .v-col-title {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
   padding-left: 12px;
   border-left: 1px solid rgba(29, 28, 26, 0.11);
 }
@@ -1115,15 +1115,17 @@ dialog.paper-slip-dialog::backdrop {
   margin: 0;
   font-size: 19px;
   font-weight: 700;
+  line-height: 26px;
   color: var(--ink-primary);
   letter-spacing: 0.2em;
 }
 
 .v-hex-trait {
   font-size: 11.5px;
+  line-height: 20px;
   color: var(--cinnabar);
   letter-spacing: 0.22em;
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
 .v-col-divider {
@@ -1134,7 +1136,7 @@ dialog.paper-slip-dialog::backdrop {
 .v-col-classic {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .v-col-advice {
@@ -1158,17 +1160,22 @@ dialog.paper-slip-dialog::backdrop {
 }
 
 .v-classic-text {
+  position: relative;
   margin: 0;
   font-size: 14px;
   font-weight: 500;
+  line-height: 24px;
+  text-indent: 26px;
   color: #24221f;
 }
 
 .v-classic-modern {
+  position: relative;
   margin: 0;
   font-size: 12px;
   font-weight: 400;
-  line-height: 1.78;
+  line-height: 22px;
+  text-indent: 26px;
   color: #4c6b64;
 }
 
@@ -1185,29 +1192,35 @@ dialog.paper-slip-dialog::backdrop {
 }
 
 .v-action-line {
-  line-height: 1.88;
+  position: relative;
+  line-height: 24px;
+  text-indent: 27px;
 }
 
-/* Inline-centered vertical badges: share exact centerline with the first vertical text column */
+/* Mathematically centered over Column 1 (rightmost line box) in vertical-rl:
+   line-height 24px -> center at right: 12px; 20px badge at right: 2px -> center at 12px.
+   line-height 22px -> center at right: 11px; 18px badge at right: 2px -> center at 11px. */
 .cinnabar-badge-v,
 .ink-badge-v,
 .brass-badge-v,
 .celadon-badge-v {
-  display: inline-flex;
+  position: absolute;
+  top: 0;
+  right: 2px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  vertical-align: middle;
   width: 20px;
   height: 20px;
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1;
-  margin-bottom: 6px;
+  text-indent: 0;
   letter-spacing: 0;
   writing-mode: horizontal-tb;
   text-orientation: mixed;
-  flex-shrink: 0;
+  pointer-events: none;
 }
 
 .cinnabar-badge-v {
@@ -1223,6 +1236,7 @@ dialog.paper-slip-dialog::backdrop {
 }
 
 .brass-badge-v {
+  right: 2.5px;
   width: 19px;
   height: 19px;
   border-radius: 4px;
@@ -1232,8 +1246,9 @@ dialog.paper-slip-dialog::backdrop {
 }
 
 .celadon-badge-v {
-  width: 19px;
-  height: 19px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
   border-radius: 4px;
   border: 1px solid rgba(76, 107, 100, 0.45);
   background: rgba(76, 107, 100, 0.08);
@@ -1300,6 +1315,10 @@ dialog.paper-slip-dialog::backdrop {
 
 .slip-close-btn:hover {
   background: #33302a;
+}
+
+.slip-close-btn:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .slip-save-btn {
